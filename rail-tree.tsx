@@ -636,11 +636,9 @@ function RowMenuContent({
 								}}
 							>
 								<span className="anw-rail-menu-item">
-									{Icon ? (
-										<span className="anw-rail-menu-icon">
-											<Icon />
-										</span>
-									) : null}
+									<span aria-hidden className="anw-rail-menu-icon">
+										{Icon ? <Icon /> : null}
+									</span>
 									<span>{item.title}</span>
 								</span>
 							</Item>

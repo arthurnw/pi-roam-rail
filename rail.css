@@ -5,6 +5,9 @@
  * even when a theme plugin like `svx.look` overrides tokens on `[data-coding-sidebar]` / `[data-coding-rail]`. */
 :root {
 	--anw-rail-canvas: var(--semantic-color-background-canvas);
+	--anw-rail-surface: var(--look-ground, var(--semantic-color-background-surface));
+	--anw-rail-hairline: color-mix(in srgb, var(--semantic-color-text-primary) 7%, transparent);
+	--anw-rail-hairline-subtle: color-mix(in srgb, var(--semantic-color-text-primary) 5%, transparent);
 	--anw-rail-icon-secondary: var(--semantic-color-icon-secondary);
 	--anw-rail-text-secondary: var(--semantic-color-text-secondary);
 	--anw-rail-ui-primary: var(--semantic-typography-ui-primary);
@@ -35,7 +38,7 @@ main[data-anw-rail-mobile-swipe] {
 	display: flex;
 	align-items: stretch;
 	inline-size: var(--anw-rail-width, 18rem);
-	background: var(--semantic-color-background-canvas);
+	background: var(--anw-rail-surface);
 }
 
 .anw-rail-desktop-sidebar {
@@ -50,14 +53,14 @@ main[data-anw-rail-mobile-swipe] {
 	display: flex;
 	flex-direction: column;
 	gap: 0;
-	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-large);
+	padding-block: var(--semantic-dimension-space-padding-small) 0;
 	padding-inline: 0;
-	border-inline-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-	background: var(--semantic-color-background-canvas);
+	border-inline-end: var(--semantic-dimension-border-width-small) solid var(--anw-rail-hairline);
+	background: var(--anw-rail-surface);
 }
 
 .anw-rail-desktop-sidebar[data-collapsed] {
-	padding-block-start: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-padding-medium);
 	overflow-y: auto;
 	scrollbar-width: none;
 }
@@ -114,6 +117,7 @@ main[data-anw-rail-mobile-swipe] {
 
 .anw-rail-desktop-sidebar [data-coding-rail-foot] {
 	padding-inline: var(--semantic-dimension-space-padding-medium);
+	border-block-start-color: var(--anw-rail-hairline-subtle);
 }
 
 .anw-rail-desktop-sidebar:not([data-collapsed]) [data-coding-rail-collapse] {
@@ -140,6 +144,7 @@ main[data-anw-rail-mobile-swipe] {
 	inline-size: min(20rem, 85vw);
 	block-size: 100dvh;
 	border-radius: 0;
+	background: var(--anw-rail-surface);
 }
 
 .anw-rail-below-bar {
@@ -161,6 +166,7 @@ main[data-anw-rail-mobile-swipe] {
 .anw-rail-drawer [data-coding-rail-foot] {
 	flex-wrap: wrap;
 	padding-inline-end: calc(var(--rail-inset) + var(--semantic-dimension-space-gap-small));
+	border-block-start-color: var(--anw-rail-hairline-subtle);
 }
 
 .anw-rail-drawer [data-coding-pi-mark] {
@@ -201,7 +207,7 @@ main[data-anw-rail-mobile-swipe] {
 .anw-rail-header {
 	flex: none;
 	padding-inline: var(--semantic-dimension-space-padding-medium);
-	padding-block: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
+	padding-block: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
 }
 
 .anw-rail-scroll {
@@ -209,7 +215,8 @@ main[data-anw-rail-mobile-swipe] {
 	min-block-size: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding-inline: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
 }
 
 .anw-rail-in-coding .anw-rail-scroll {
@@ -226,7 +233,8 @@ main[data-anw-rail-mobile-swipe] {
 .anw-rail-segmented {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px;
+	gap: 0.125rem;
+	padding: 0.125rem;
 	border-radius: var(--semantic-dimension-radius-medium);
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 }
@@ -235,27 +243,41 @@ main[data-anw-rail-mobile-swipe] {
 	border: 0;
 	margin: 0;
 	cursor: pointer;
-	padding: 4px 10px;
-	border-radius: calc(var(--semantic-dimension-radius-medium) - 2px);
+	padding: 0.25rem 0.625rem;
+	border-radius: calc(var(--semantic-dimension-radius-medium) - 0.125rem);
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 	font-weight: 500;
 	line-height: 1.25;
 	transition:
-		background-color 120ms ease,
-		color 120ms ease;
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease,
+		box-shadow var(--semantic-transition-feedback-duration, 100ms) ease;
+}
+
+.anw-rail-segment:not([aria-selected="true"]):hover {
+	color: var(--semantic-color-text-primary);
 }
 
 .anw-rail-segment[aria-selected="true"] {
-	background: var(--semantic-color-background-surface-primary);
+	background: var(--anw-rail-canvas);
 	color: var(--semantic-color-text-primary);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+	box-shadow:
+		0 1px 2px color-mix(in srgb, var(--semantic-color-text-primary) 10%, transparent),
+		0 0 0 0.5px var(--anw-rail-hairline);
 }
 
 .anw-rail-segment:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 	outline-offset: 0;
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	.anw-rail-segment {
+		padding: 0.3125rem 0.75rem;
+		min-block-size: 2rem;
+	}
 }
 
 .anw-rail-new-icon {
@@ -275,20 +297,30 @@ main[data-anw-rail-mobile-swipe] {
 	padding: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 1px;
+	gap: 0.125rem;
+}
+
+.anw-rail-tree .anw-rail-tree {
+	margin-block-start: 0.125rem;
+}
+
+/* Subtle whitespace separation after expanded groups so sibling projects scan cleanly without dividers. */
+.anw-rail-tree > li:has(> .anw-rail-tree):not(:last-child) {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
 }
 
 .anw-rail-row {
 	display: flex;
 	align-items: center;
 	gap: 0.125rem;
-	padding-inline-start: calc(var(--semantic-dimension-space-padding-small) + var(--rail-depth, 0) * 1.125rem);
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-medium) + var(--rail-depth, 0) * 1.125rem);
 	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
 	border-radius: var(--semantic-dimension-radius-small);
 	min-block-size: 2rem;
+	transition: background-color var(--semantic-transition-feedback-duration, 100ms) ease;
 }
 
-@media (width < 48rem) {
+@media (width < 48rem), (pointer: coarse) {
 	.anw-rail-row {
 		min-block-size: 2.25rem;
 	}
@@ -349,9 +381,22 @@ main[data-anw-rail-mobile-swipe] {
 	background: transparent;
 	color: var(--semantic-color-icon-secondary);
 	cursor: pointer;
+	transition:
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease;
 }
 
-@media (width < 48rem) {
+.anw-rail-fold:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-icon-primary);
+}
+
+.anw-rail-fold:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+@media (width < 48rem), (pointer: coarse) {
 	.anw-rail-fold {
 		inline-size: 1.75rem;
 		block-size: 1.75rem;
@@ -380,6 +425,10 @@ main[data-anw-rail-mobile-swipe] {
 .anw-rail-icon > svg {
 	inline-size: var(--semantic-dimension-size-icon-small);
 	block-size: var(--semantic-dimension-size-icon-small);
+}
+
+.anw-rail-row[data-active="true"] .anw-rail-icon {
+	color: var(--semantic-color-icon-primary);
 }
 
 .anw-rail-name {
@@ -423,23 +472,27 @@ main[data-anw-rail-mobile-swipe] {
 .anw-rail-menu-item {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--semantic-dimension-space-gap-x-small);
+	gap: var(--semantic-dimension-space-gap-small);
 	inline-size: 100%;
 }
 
 .anw-rail-menu-badge {
 	margin-inline-start: auto;
-	padding-inline-start: var(--semantic-dimension-space-gap-small);
+	padding: 0.0625rem 0.375rem;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-secondary);
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
+	font: var(--semantic-typography-ui-tertiary);
 }
 
 .anw-rail-menu-label {
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
+	font: var(--semantic-typography-ui-tertiary);
 }
 
 .anw-rail-menu-icon {
+	flex: none;
 	display: inline-grid;
 	place-items: center;
 	inline-size: 1rem;
@@ -453,8 +506,11 @@ main[data-anw-rail-mobile-swipe] {
 }
 
 .anw-rail-quiet {
-	padding-inline-start: calc(var(--semantic-dimension-space-padding-small) + var(--rail-depth, 0) * 1.125rem);
-	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	display: flex;
+	align-items: center;
+	min-block-size: 1.75rem;
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-medium) + var(--rail-depth, 0) * 1.125rem);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
@@ -463,12 +519,21 @@ main[data-anw-rail-mobile-swipe] {
  * (5 `:root`s beat `svx.look`'s 4 `:root`s regardless of stylesheet load order). */
 :root:root:root:root:root {
 	& :is([data-coding-sidebar], [data-coding-drawer-kept]):has([data-anw-rail]) {
-		--semantic-color-background-canvas: var(--anw-rail-canvas);
+		--semantic-color-background-canvas: var(--anw-rail-surface);
 		--semantic-color-icon-secondary: var(--anw-rail-icon-secondary);
 		--semantic-color-text-secondary: var(--anw-rail-text-secondary);
 		--semantic-typography-ui-primary: var(--anw-rail-ui-primary);
 		--semantic-typography-ui-secondary: var(--anw-rail-ui-secondary);
-		background: var(--anw-rail-canvas);
+		background: var(--anw-rail-surface);
+	}
+
+	& [data-coding-sidebar]:has([data-anw-rail]) {
+		border-inline-end-color: var(--anw-rail-hairline);
+	}
+
+	& [data-coding-sidebar]:has([data-anw-rail]) [data-coding-rail-foot],
+	& [data-coding-drawer-kept]:has([data-anw-rail]) [data-coding-rail-foot] {
+		border-block-start-color: var(--anw-rail-hairline-subtle);
 	}
 
 	& [data-coding-sidebar]:has([data-anw-rail]):not([data-collapsed]) {
@@ -487,7 +552,7 @@ main[data-anw-rail-mobile-swipe] {
 	}
 
 	& [data-anw-rail] .anw-rail-tree {
-		gap: 1px;
+		gap: 0.125rem;
 	}
 
 	& [data-anw-rail] .anw-rail-row {
