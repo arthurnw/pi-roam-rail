@@ -1,6 +1,16 @@
 /* Unified, extensible side rail and mobile swipe drawer styles (`anw.rail`).
  * Uses Elanor semantic tokens so it blends cleanly with both default and custom themes (e.g. svx.look). */
 
+/* Snapshot root tokens so `anw.rail` inside `pi.coding`'s sidebar stays 100% identical to the global rail
+ * even when a theme plugin like `svx.look` overrides tokens on `[data-coding-sidebar]` / `[data-coding-rail]`. */
+:root {
+	--anw-rail-canvas: var(--semantic-color-background-canvas);
+	--anw-rail-icon-secondary: var(--semantic-color-icon-secondary);
+	--anw-rail-text-secondary: var(--semantic-color-text-secondary);
+	--anw-rail-ui-primary: var(--semantic-typography-ui-primary);
+	--anw-rail-ui-secondary: var(--semantic-typography-ui-secondary);
+}
+
 /* Shift pi.chrome's <main> cleanly beside the fixed desktop sidebar on non-Coding apps. */
 html[data-anw-rail-desktop] [data-frame] > main {
 	margin-inline-start: var(--anw-rail-desktop-offset, 0px);
@@ -194,10 +204,6 @@ main[data-anw-rail-mobile-swipe] {
 	padding-block: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
 }
 
-.anw-rail-in-coding .anw-rail-header {
-	padding-inline: var(--semantic-dimension-space-padding-small);
-}
-
 .anw-rail-scroll {
 	flex: 1;
 	min-block-size: 0;
@@ -208,7 +214,6 @@ main[data-anw-rail-mobile-swipe] {
 
 .anw-rail-in-coding .anw-rail-scroll {
 	overflow-y: visible;
-	padding-inline: var(--semantic-dimension-space-padding-xx-small);
 }
 
 /* Segmented mode toggle + trailing "+" button. */
@@ -452,4 +457,58 @@ main[data-anw-rail-mobile-swipe] {
 	padding-block: var(--semantic-dimension-space-padding-xx-small);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
+}
+
+/* Isolate `anw.rail` inside `pi.coding`'s sidebar and drawer from `svx.look` / `pi.coding` overrides
+ * (5 `:root`s beat `svx.look`'s 4 `:root`s regardless of stylesheet load order). */
+:root:root:root:root:root {
+	& :is([data-coding-sidebar], [data-coding-drawer-kept]):has([data-anw-rail]) {
+		--semantic-color-background-canvas: var(--anw-rail-canvas);
+		--semantic-color-icon-secondary: var(--anw-rail-icon-secondary);
+		--semantic-color-text-secondary: var(--anw-rail-text-secondary);
+		--semantic-typography-ui-primary: var(--anw-rail-ui-primary);
+		--semantic-typography-ui-secondary: var(--anw-rail-ui-secondary);
+		background: var(--anw-rail-canvas);
+	}
+
+	& [data-coding-sidebar]:has([data-anw-rail]):not([data-collapsed]) {
+		padding-block-start: var(--semantic-dimension-space-padding-small);
+	}
+
+	& [data-coding-sidebar] [data-anw-rail][data-coding-rail] {
+		padding-block: 0;
+		gap: 0;
+	}
+
+	& [data-anw-rail] .anw-rail-tree {
+		gap: 1px;
+	}
+
+	& [data-anw-rail] .anw-rail-row {
+		border: 0;
+		box-shadow: none;
+	}
+
+	& [data-anw-rail] .anw-rail-row:not([data-active="true"]):not(:hover) {
+		background: transparent;
+	}
+
+	& [data-anw-rail] .anw-rail-row[data-active="true"] {
+		background: var(--semantic-color-background-fill-ghost-neutral-active);
+	}
+
+	& [data-anw-rail] .anw-rail-link {
+		border: 0;
+		box-shadow: none;
+		background: transparent;
+	}
+
+	& [data-anw-rail] .anw-rail-row[data-active="true"] .anw-rail-link {
+		font-weight: 600;
+	}
+
+	& [data-anw-rail] .anw-rail-fold svg {
+		inline-size: 0.875rem;
+		block-size: 0.875rem;
+	}
 }
