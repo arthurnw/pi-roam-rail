@@ -555,6 +555,23 @@ main[data-anw-rail-mobile-swipe] {
 	margin-block: var(--semantic-dimension-space-gap-x-small);
 }
 
+.anw-rail-menu-danger,
+.anw-rail-menu-danger svg {
+	color: var(--semantic-color-text-negative);
+}
+
+.anw-rail-rename-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.anw-rail-rename-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
 .anw-rail-submenu-trigger {
 	display: flex;
 	align-items: center;

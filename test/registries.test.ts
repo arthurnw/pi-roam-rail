@@ -17,6 +17,7 @@ import {
 	MAX_DESKTOP_WIDTH,
 	MIN_DESKTOP_WIDTH,
 	resolveDefaultApp,
+	resolveRowManagementPermissions,
 } from "../rail-state.ts";
 import {
 	composeAppOpeners,
@@ -276,6 +277,78 @@ describe("anw.rail registries", () => {
 		assert.deepEqual(
 			filterWorkspaceApps(apps, openers, { kind: "desk" }).map((a) => a.id),
 			[coding, desk, coord, custom],
+		);
+	});
+
+	it("resolves workspace/session management permissions matching pi.coding rules", () => {
+		// Inert row: nothing offered even if flags were true.
+		assert.deepEqual(
+			resolveRowManagementPermissions({
+				isPresent: false,
+				isRoot: false,
+				isPiKind: false,
+				hasParent: true,
+				ownCanRename: true,
+				ownCanShare: true,
+				parentCanMove: true,
+			}),
+			{ canRename: false, canMove: false, canArchive: false, canDelete: false },
+		);
+
+		// Root workspace (pi.pi): cannot rename, move, archive, or delete.
+		assert.deepEqual(
+			resolveRowManagementPermissions({
+				isPresent: true,
+				isRoot: true,
+				isPiKind: true,
+				hasParent: false,
+				ownCanRename: true,
+				ownCanShare: true,
+				parentCanMove: true,
+			}),
+			{ canRename: false, canMove: false, canArchive: false, canDelete: false },
+		);
+
+		// Full permissions on a child workspace/session.
+		assert.deepEqual(
+			resolveRowManagementPermissions({
+				isPresent: true,
+				isRoot: false,
+				isPiKind: false,
+				hasParent: true,
+				ownCanRename: true,
+				ownCanShare: true,
+				parentCanMove: true,
+			}),
+			{ canRename: true, canMove: true, canArchive: true, canDelete: true },
+		);
+
+		// Parent allows move, but reader cannot share this workspace: Archive & Delete allowed, Move denied.
+		assert.deepEqual(
+			resolveRowManagementPermissions({
+				isPresent: true,
+				isRoot: false,
+				isPiKind: false,
+				hasParent: true,
+				ownCanRename: false,
+				ownCanShare: false,
+				parentCanMove: true,
+			}),
+			{ canRename: false, canMove: false, canArchive: true, canDelete: true },
+		);
+
+		// Own rename/share allowed, but parent denies move: only Rename allowed.
+		assert.deepEqual(
+			resolveRowManagementPermissions({
+				isPresent: true,
+				isRoot: false,
+				isPiKind: false,
+				hasParent: true,
+				ownCanRename: true,
+				ownCanShare: true,
+				parentCanMove: false,
+			}),
+			{ canRename: true, canMove: false, canArchive: false, canDelete: false },
 		);
 	});
 });

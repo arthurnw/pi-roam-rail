@@ -290,3 +290,39 @@ export function filterWorkspaceApps<T extends WorkspaceAppCandidate, Row>(
 	}
 	return list;
 }
+
+export type RowManagementPermissions = {
+	readonly canRename: boolean;
+	readonly canMove: boolean;
+	readonly canArchive: boolean;
+	readonly canDelete: boolean;
+};
+
+/**
+ * Resolves workspace/session management permissions for a rail row, matching `pi.coding`'s rules:
+ * - Inert rows offer no management actions.
+ * - Rename requires `own.can.rename` and is never offered on the `pi.pi` root kind.
+ * - Move requires `parent.can.move` and `own.can.share` (and a non-root workspace with a parent).
+ * - Archive and Delete require `parent.can.move` (and a non-root workspace with a parent).
+ */
+export function resolveRowManagementPermissions(input: {
+	readonly isPresent: boolean;
+	readonly isRoot: boolean;
+	readonly isPiKind: boolean;
+	readonly hasParent: boolean;
+	readonly ownCanRename: boolean;
+	readonly ownCanShare: boolean;
+	readonly parentCanMove: boolean;
+}): RowManagementPermissions {
+	if (!input.isPresent) {
+		return { canRename: false, canMove: false, canArchive: false, canDelete: false };
+	}
+	const canRename = !input.isPiKind && input.ownCanRename;
+	const canManageInParent = !input.isRoot && input.hasParent && input.parentCanMove;
+	return {
+		canRename,
+		canMove: canManageInParent && input.ownCanShare,
+		canArchive: canManageInParent,
+		canDelete: canManageInParent,
+	};
+}

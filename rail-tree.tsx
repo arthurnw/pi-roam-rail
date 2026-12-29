@@ -7,30 +7,47 @@
 // - Extensible row menu via kebab (⋯), desktop right-click, and touch long-press with dynamic "Open in <App>" & "Set default app"
 
 import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu";
-import { Menu as ElanorMenu, IconButton } from "@earendil-works/elanor-react";
-import { type ChildRow, type KindName, PI_WORKSPACE, type ViewId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Button, Menu as ElanorMenu, IconButton, Input } from "@earendil-works/elanor-react";
+import {
+	type ChildRow,
+	type Context,
+	type KindName,
+	NAME_MAX,
+	PI_WORKSPACE,
+	Pi,
+	type ViewId,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ActionRow,
 	Apps,
 	AppsIcon,
+	ArchiveIcon,
 	AutoAwesomeIcon,
 	CheckIcon,
 	ChevronRightIcon,
 	ChoiceRow,
+	ConfirmSheet,
 	ContextMenu,
+	DeleteIcon,
+	EditIcon,
+	ErrorLine,
 	FolderIcon,
 	FolderOpenIcon,
 	KeyboardArrowDownIcon,
 	Menu,
 	MoreHorizIcon,
+	MoveDialog,
+	MoveUpIcon,
 	OpenInNewIcon,
 	type RegisteredApp,
 	RowHeading,
 	RowList,
 	RowSheet,
 	SettingsIcon,
+	SheetFrame,
 	useAction,
 	useKindIcon,
 	useLinks,
@@ -46,8 +63,11 @@ import { CodingRailActions, CodingRailRows, type RailRow } from "@earendil-works
 import {
 	type ComponentType,
 	type CSSProperties,
+	type FormEvent,
 	type MouseEvent,
 	type TouchEvent,
+	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -65,7 +85,9 @@ import {
 	filterVisibleChildren,
 	filterWorkspaceApps,
 	isActiveInHiddenChild,
+	type RowManagementPermissions,
 	resolveDefaultApp,
+	resolveRowManagementPermissions,
 	useWorkspaceDefaultApps,
 	useWorkspaceFolds,
 	type WorkspaceDefaultApps,
@@ -126,6 +148,7 @@ export function AllWorkspacesTree({
 					parentOpensWith={rootOpensWith}
 					parentSummary={null}
 					path={[rootId, row.workspace]}
+					root={rootId}
 					row={row}
 				/>
 			))}
@@ -135,6 +158,7 @@ export function AllWorkspacesTree({
 
 function TreeChildren({
 	workspace,
+	root,
 	depth,
 	path,
 	parentKind,
@@ -152,6 +176,7 @@ function TreeChildren({
 	onNavigate,
 }: {
 	readonly workspace: WorkspaceId;
+	readonly root: WorkspaceId;
 	readonly depth: number;
 	readonly path: readonly WorkspaceId[];
 	readonly parentKind: KindName;
@@ -198,6 +223,7 @@ function TreeChildren({
 					parentOpensWith={parentOpensWith}
 					parentSummary={parentSummary}
 					path={[...path, row.workspace]}
+					root={root}
 					row={row}
 				/>
 			))}
@@ -213,8 +239,11 @@ type ResolvedAction = {
 	readonly run: () => Promise<void>;
 };
 
+type RowDialog = { readonly kind: "rename" } | { readonly kind: "move" } | { readonly kind: "delete" };
+
 function TreeNode({
 	row,
+	root,
 	depth,
 	path,
 	parentKind,
@@ -231,6 +260,7 @@ function TreeNode({
 	onNavigate,
 }: {
 	readonly row: ChildRow;
+	readonly root: WorkspaceId;
 	readonly depth: number;
 	readonly path: readonly WorkspaceId[];
 	readonly parentKind: KindName;
@@ -261,11 +291,79 @@ function TreeNode({
 	const menuPopup = usePopup();
 	const contextPopup = usePopup();
 	const [sheetOpen, setSheetOpen] = useState(false);
+	const [activeDialog, setActiveDialog] = useState<RowDialog | undefined>(undefined);
 
 	const isPresent = row.presence.kind === "present";
+	const isRoot = row.workspace === root;
+	const parentWorkspace = !isRoot ? path.at(-2) : undefined;
+	const menuHeld = menuPopup.open || contextPopup.open || sheetOpen || activeDialog !== undefined;
+
 	const summary = row.presence.kind === "present" ? row.presence.summary : null;
 	const ownHold = useWorkspace(isPresent ? row.workspace : undefined, INFO_READ);
+	const parentHold = useWorkspace(
+		menuHeld && isPresent && parentWorkspace !== undefined ? parentWorkspace : undefined,
+		INFO_READ,
+	);
 	const ownOpensWith = ownHold.kind === "ready" ? ownHold.held.data.info.opensWith : undefined;
+	const ownCan = ownHold.kind === "ready" ? ownHold.held.can : undefined;
+	const parentCan = parentHold.kind === "ready" ? parentHold.held.can : undefined;
+
+	const permissions = resolveRowManagementPermissions({
+		isPresent,
+		isRoot,
+		isPiKind: row.kind === Pi.name,
+		hasParent: parentWorkspace !== undefined,
+		ownCanRename: ownCan?.rename !== undefined,
+		ownCanShare: ownCan?.share !== undefined,
+		parentCanMove: parentCan?.move !== undefined,
+	});
+
+	// Close an open management dialog if the user's permission is revoked while it is open.
+	useEffect(() => {
+		if (activeDialog === undefined) return;
+		if (activeDialog.kind === "rename" && ownHold.kind === "ready" && !permissions.canRename) {
+			setActiveDialog(undefined);
+		} else if (
+			activeDialog.kind === "move" &&
+			ownHold.kind === "ready" &&
+			parentHold.kind === "ready" &&
+			!permissions.canMove
+		) {
+			setActiveDialog(undefined);
+		} else if (activeDialog.kind === "delete" && parentHold.kind === "ready" && !permissions.canDelete) {
+			setActiveDialog(undefined);
+		}
+	}, [activeDialog, ownHold.kind, parentHold.kind, permissions.canRename, permissions.canMove, permissions.canDelete]);
+
+	const leaveIfActive = () => {
+		if (parentWorkspace === undefined) return;
+		if (activeWorkspace !== row.workspace && !activePath.includes(row.workspace)) return;
+		onNavigate?.();
+		links.replace({ kind: "workspace", workspace: parentWorkspace });
+	};
+
+	const renameWorkspace =
+		permissions.canRename && ownCan?.rename !== undefined
+			? async (name: string, ctx: Context) => {
+					await ownCan.rename!.setName({ name }, ctx);
+				}
+			: undefined;
+
+	const archiveWorkspace =
+		permissions.canArchive && parentCan?.move !== undefined
+			? async (ctx: Context) => {
+					leaveIfActive();
+					await parentCan.move!.archiveWorkspace({ workspace: row.workspace, archived: true }, ctx);
+				}
+			: undefined;
+
+	const deleteWorkspace =
+		permissions.canDelete && parentCan?.move !== undefined
+			? async (ctx: Context) => {
+					leaveIfActive();
+					await parentCan.move!.removeWorkspace({ workspace: row.workspace }, ctx);
+				}
+			: undefined;
 
 	const isSession = row.kind === SessionWorkspace.name;
 	const customizer = customizers?.get(row.kind);
@@ -461,6 +559,10 @@ function TreeNode({
 		userDefaultApp,
 		onSetDefaultApp: (app: ViewId | null) => onSetDefaultApp(row.workspace, app),
 		onNavigate,
+		permissions,
+		onRename: renameWorkspace,
+		onArchive: archiveWorkspace,
+		onOpenDialog: setActiveDialog,
 	};
 
 	const kindTitle = names.kind(row.kind);
@@ -545,7 +647,11 @@ function TreeNode({
 						<Menu.Portal>
 							<Menu.Positioner align="end" sideOffset={4}>
 								<Menu.Popup className="anw-rail-menu">
-									<RowMenuContent {...menuProps} parts={Menu} />
+									<RowMenuContent
+										{...menuProps}
+										onCloseMenu={() => menuPopup.onOpenChange(false)}
+										parts={Menu}
+									/>
 								</Menu.Popup>
 							</Menu.Positioner>
 						</Menu.Portal>
@@ -603,12 +709,41 @@ function TreeNode({
 					<ContextMenu.Portal>
 						<ContextMenu.Positioner>
 							<ContextMenu.Popup className="anw-rail-menu">
-								<RowMenuContent {...menuProps} parts={ContextMenu} />
+								<RowMenuContent
+									{...menuProps}
+									onCloseMenu={() => contextPopup.onOpenChange(false)}
+									parts={ContextMenu}
+								/>
 							</ContextMenu.Popup>
 						</ContextMenu.Positioner>
 					</ContextMenu.Portal>
 				</ContextMenu.Root>
 			)}
+			{activeDialog?.kind === "rename" && renameWorkspace !== undefined ? (
+				<RenameWorkspaceDialog
+					initialName={row.name}
+					onClose={() => setActiveDialog(undefined)}
+					onRename={renameWorkspace}
+				/>
+			) : null}
+			{activeDialog?.kind === "move" && parentWorkspace !== undefined ? (
+				<MoveDialog
+					kind={row.kind}
+					moving="workspace"
+					onClose={() => setActiveDialog(undefined)}
+					parent={parentWorkspace}
+					workspace={row.workspace}
+				/>
+			) : null}
+			{activeDialog?.kind === "delete" && deleteWorkspace !== undefined ? (
+				<ConfirmSheet
+					act={t("deleteConfirm")}
+					onClose={() => setActiveDialog(undefined)}
+					onConfirm={deleteWorkspace}
+					text={t("deleteWorkspaceWarning")}
+					title={t("deleteTitle", row.name)}
+				/>
+			) : null}
 			{isOpen ? (
 				<ul className="anw-rail-tree">
 					<TreeChildren
@@ -627,6 +762,7 @@ function TreeNode({
 						parentOpensWith={childInheritedOpensWith}
 						parentSummary={summary}
 						path={path}
+						root={root}
 						workspace={row.workspace}
 					/>
 				</ul>
@@ -676,6 +812,10 @@ type SharedRowMenuProps = {
 	readonly userDefaultApp: ViewId | undefined;
 	readonly onSetDefaultApp: (app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
+	readonly permissions: RowManagementPermissions;
+	readonly onRename: ((name: string, ctx: Context) => Promise<void>) | undefined;
+	readonly onArchive: ((ctx: Context) => Promise<void>) | undefined;
+	readonly onOpenDialog: (dialog: RowDialog) => void;
 };
 
 function useResolvedRowActions({
@@ -749,6 +889,7 @@ function useResolvedRowActions({
 
 function RowMenuContent({
 	parts,
+	onCloseMenu,
 	rowContext,
 	codingRailRow,
 	customizerActions,
@@ -761,10 +902,25 @@ function RowMenuContent({
 	userDefaultApp,
 	onSetDefaultApp,
 	onNavigate,
-}: SharedRowMenuProps & { readonly parts: MenuParts }) {
+	permissions,
+	onArchive,
+	onOpenDialog,
+}: SharedRowMenuProps & {
+	readonly parts: MenuParts;
+	readonly onCloseMenu: () => void;
+}) {
 	const { t } = useMessages(messages);
 	const text = useMessageText();
 	const links = useLinks();
+	const archiveAction = useAction();
+	const shownRef = useRef(false);
+	useEffect(() => {
+		shownRef.current = true;
+		return () => {
+			shownRef.current = false;
+		};
+	}, []);
+
 	const customItems = useResolvedRowActions({
 		rowContext,
 		codingRailRow,
@@ -785,9 +941,11 @@ function RowMenuContent({
 	};
 
 	const { Item, Separator } = parts;
+	const hasDestructive = permissions.canArchive || permissions.canDelete;
 
 	return (
 		<>
+			<ErrorLine text={archiveAction.error} />
 			{customItems.length > 0 ? (
 				<>
 					{customItems.map((item) => {
@@ -885,6 +1043,21 @@ function RowMenuContent({
 					<Separator />
 				</>
 			) : null}
+			{permissions.canRename ? (
+				<Item
+					closeOnClick
+					icon={<EditIcon />}
+					key="anw.rail.rename"
+					onClick={() => onOpenDialog({ kind: "rename" })}
+				>
+					{t("rename")}
+				</Item>
+			) : null}
+			{permissions.canMove ? (
+				<Item closeOnClick icon={<MoveUpIcon />} key="anw.rail.move" onClick={() => onOpenDialog({ kind: "move" })}>
+					{t("move")}
+				</Item>
+			) : null}
 			<Item
 				icon={<SettingsIcon />}
 				key="anw.rail.settings"
@@ -895,6 +1068,37 @@ function RowMenuContent({
 			>
 				{t("settings")}
 			</Item>
+			{hasDestructive ? (
+				<>
+					<Separator />
+					{permissions.canArchive && onArchive !== undefined ? (
+						<Item
+							closeOnClick={false}
+							disabled={archiveAction.pending}
+							icon={<ArchiveIcon />}
+							key="anw.rail.archive"
+							onClick={() => {
+								void archiveAction.run(onArchive).then((result) => {
+									if (result.kind === "done" && shownRef.current) onCloseMenu();
+								});
+							}}
+						>
+							{t("archive")}
+						</Item>
+					) : null}
+					{permissions.canDelete ? (
+						<Item
+							className="anw-rail-menu-danger"
+							closeOnClick
+							icon={<DeleteIcon />}
+							key="anw.rail.delete"
+							onClick={() => onOpenDialog({ kind: "delete" })}
+						>
+							{t("delete")}
+						</Item>
+					) : null}
+				</>
+			) : null}
 		</>
 	);
 }
@@ -915,6 +1119,10 @@ function RowMenuSheet({
 	userDefaultApp,
 	onSetDefaultApp,
 	onNavigate,
+	permissions,
+	onRename,
+	onArchive,
+	onOpenDialog,
 }: SharedRowMenuProps & {
 	readonly Icon: ComponentType;
 	readonly line: string | null;
@@ -923,6 +1131,8 @@ function RowMenuSheet({
 	const { t } = useMessages(messages);
 	const text = useMessageText();
 	const links = useLinks();
+	const archiveAction = useAction();
+	const pendingDialog = useRef<RowDialog | undefined>(undefined);
 	const customItems = useResolvedRowActions({
 		rowContext,
 		codingRailRow,
@@ -943,10 +1153,20 @@ function RowMenuSheet({
 		links.open({ kind: "workspace", workspace: rowContext.workspace }, { kind: "app", app: app.id });
 	};
 
+	const handleClose = () => {
+		onClose();
+		const next = pendingDialog.current;
+		pendingDialog.current = undefined;
+		if (next !== undefined) onOpenDialog(next);
+	};
+
+	const hasDestructive = permissions.canArchive || permissions.canDelete;
+
 	return (
-		<RowSheet Icon={Icon} line={line} onClose={onClose} title={rowContext.name}>
-			{({ close }) => (
+		<RowSheet Icon={Icon} line={line} onClose={handleClose} onRename={onRename} title={rowContext.name}>
+			{({ close, rename }) => (
 				<>
+					<ErrorLine text={archiveAction.error} />
 					{customItems.length > 0 ? (
 						<RowList>
 							{customItems.map((item) => (
@@ -1016,6 +1236,20 @@ function RowMenuSheet({
 						</>
 					) : null}
 					<RowList>
+						{permissions.canRename ? (
+							<ActionRow Icon={EditIcon} label={t("rename")} onChoose={rename} plain />
+						) : null}
+						{permissions.canMove ? (
+							<ActionRow
+								Icon={MoveUpIcon}
+								label={t("move")}
+								onChoose={() => {
+									pendingDialog.current = { kind: "move" };
+									close();
+								}}
+								plain
+							/>
+						) : null}
 						<ActionRow
 							Icon={SettingsIcon}
 							label={t("settings")}
@@ -1027,8 +1261,97 @@ function RowMenuSheet({
 							plain
 						/>
 					</RowList>
+					{hasDestructive ? (
+						<RowList>
+							{permissions.canArchive && onArchive !== undefined ? (
+								<ActionRow
+									disabled={archiveAction.pending}
+									Icon={ArchiveIcon}
+									label={t("archive")}
+									onChoose={() => {
+										void archiveAction.run(onArchive).then((result) => {
+											if (result.kind === "done") close();
+										});
+									}}
+									plain
+								/>
+							) : null}
+							{permissions.canDelete ? (
+								<ActionRow
+									danger
+									Icon={DeleteIcon}
+									label={t("delete")}
+									onChoose={() => {
+										pendingDialog.current = { kind: "delete" };
+										close();
+									}}
+								/>
+							) : null}
+						</RowList>
+					) : null}
 				</>
 			)}
 		</RowSheet>
+	);
+}
+
+function RenameWorkspaceDialog({
+	initialName,
+	onRename,
+	onClose,
+}: {
+	readonly initialName: string;
+	readonly onRename: (name: string, ctx: Context) => Promise<void>;
+	readonly onClose: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const action = useAction();
+	const [draft, setDraft] = useState(initialName);
+	const inputRef = useRef<HTMLInputElement>(null);
+
+	useLayoutEffect(() => {
+		inputRef.current?.focus();
+		inputRef.current?.select();
+	}, []);
+
+	const trimmed = draft.trim();
+	const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (action.pending || trimmed === "") return;
+		if (trimmed === initialName.trim()) {
+			onClose();
+			return;
+		}
+		void action
+			.run((ctx) => onRename(trimmed, ctx))
+			.then((result) => {
+				if (result.kind === "done") onClose();
+			});
+	};
+
+	return (
+		<SheetFrame onClose={onClose} title={t("renameTitle", initialName)}>
+			<form className="anw-rail-rename-form" onSubmit={onSubmit}>
+				<Input
+					aria-label={t("rename")}
+					autoComplete="off"
+					maxLength={NAME_MAX}
+					onValueChange={setDraft}
+					placeholder={t("renamePlaceholder")}
+					readOnly={action.pending}
+					ref={inputRef}
+					value={draft}
+				/>
+				<ErrorLine text={action.error} />
+				<div className="anw-rail-rename-actions">
+					<Button disabled={action.pending} hierarchy="secondary" onClick={onClose} type="button">
+						{t("cancel")}
+					</Button>
+					<Button disabled={action.pending || trimmed === ""} type="submit">
+						{t("save")}
+					</Button>
+				</div>
+			</form>
+		</SheetFrame>
 	);
 }
