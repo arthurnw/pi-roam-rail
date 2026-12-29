@@ -1,9 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ComposeContext, KindName } from "@earendil-works/pi-roam/v1";
-import type { RailAppOverride, RailModeEntry, RailRowAction, RailRowCustomizer } from "../contract.web.ts";
-import { clampDesktopWidth, MAX_DESKTOP_WIDTH, MIN_DESKTOP_WIDTH } from "../rail-state.ts";
-import { composeAppOverrides, composeModes, composeRowActions, composeRowCustomizers } from "../registries.ts";
+import type { ComposeContext, KindName, OpensWith, ViewId } from "@earendil-works/pi-roam/v1";
+import type {
+	RailAppOpener,
+	RailAppOverride,
+	RailModeEntry,
+	RailRowAction,
+	RailRowCustomizer,
+} from "../contract.web.ts";
+import { clampDesktopWidth, MAX_DESKTOP_WIDTH, MIN_DESKTOP_WIDTH, resolveDefaultApp } from "../rail-state.ts";
+import {
+	composeAppOpeners,
+	composeAppOverrides,
+	composeModes,
+	composeRowActions,
+	composeRowCustomizers,
+} from "../registries.ts";
 
 function makeCtx(): { ctx: ComposeContext; reports: string[] } {
 	const reports: string[] = [];
@@ -89,5 +101,86 @@ describe("anw.rail registries", () => {
 		assert.equal(clampDesktopWidth(50), MIN_DESKTOP_WIDTH);
 		assert.equal(clampDesktopWidth(999), MAX_DESKTOP_WIDTH);
 		assert.equal(clampDesktopWidth(300.6), 301);
+	});
+
+	it("maps app openers by app id and reports duplicates", () => {
+		const { ctx, reports } = makeCtx();
+		const app = "acme.desk.app" as ViewId;
+		const o1: RailAppOpener = { app, canOpen: () => true };
+		const oDup: RailAppOpener = { app, canOpen: () => false };
+		const result = composeAppOpeners(
+			[
+				{ plugin: "p1", version: 1, value: [o1] },
+				{ plugin: "p2", version: 1, value: [oDup] },
+			],
+			ctx,
+		);
+		assert.equal(result.get(app)?.canOpen?.({} as never), true);
+		assert.equal(reports.length, 1);
+	});
+
+	it("resolves default app by priority: userDefault > ownOpensWith > customizer > parentOpensWith > fallback", () => {
+		const coding = "pi.coding.app" as ViewId;
+		const coord = "anw.coordinators.app" as ViewId;
+		const desk = "anw.desk.app" as ViewId;
+		const uninstalled = "gone.app" as ViewId;
+		const installed = new Set<ViewId>([coding, coord, desk]);
+		const deskOpensWith: OpensWith = { kind: "app", app: desk };
+
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: coding,
+				ownOpensWith: deskOpensWith,
+				customizerApp: coord,
+				parentOpensWith: desk,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			coding,
+		);
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: uninstalled,
+				ownOpensWith: deskOpensWith,
+				customizerApp: coord,
+				parentOpensWith: undefined,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			desk,
+		);
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: undefined,
+				ownOpensWith: null,
+				customizerApp: coord,
+				parentOpensWith: desk,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			coord,
+		);
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: undefined,
+				ownOpensWith: null,
+				customizerApp: undefined,
+				parentOpensWith: desk,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			desk,
+		);
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: undefined,
+				ownOpensWith: null,
+				customizerApp: undefined,
+				parentOpensWith: undefined,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			coding,
+		);
 	});
 });

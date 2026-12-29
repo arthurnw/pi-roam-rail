@@ -3,7 +3,7 @@
 // - 3-state workspace fold map (`true` = expanded, `false` = collapsed, `undefined` = untouched)
 // - Desktop sidebar collapsed state and resizable width
 
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useCallback, useSyncExternalStore } from "react";
 
 const MODE_KEY = "anw.rail:mode";
@@ -12,6 +12,7 @@ const FOLDS_KEY = "anw.rail:folds";
 const LEGACY_FOLDS_KEY = "anw.coordinators:rail-folds";
 const COLLAPSED_KEY = "anw.rail:desktop-collapsed";
 const WIDTH_KEY = "anw.rail:desktop-width";
+const DEFAULT_APPS_KEY = "anw.rail:default-apps";
 
 export const DEFAULT_DESKTOP_WIDTH = 288;
 export const MIN_DESKTOP_WIDTH = 200;
@@ -173,4 +174,85 @@ const widthStore = createStorageStore<number>(
 export function useDesktopWidth(): readonly [number, (next: number) => void] {
 	const width = useSyncExternalStore(widthStore.subscribe, widthStore.getSnapshot, () => DEFAULT_DESKTOP_WIDTH);
 	return [width, widthStore.set] as const;
+}
+
+export type WorkspaceDefaultApps = Readonly<Record<string, ViewId>>;
+const EMPTY_DEFAULT_APPS: WorkspaceDefaultApps = {};
+
+function parseDefaultApps(raw: string | null): WorkspaceDefaultApps {
+	if (!raw) return EMPTY_DEFAULT_APPS;
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return EMPTY_DEFAULT_APPS;
+		const next: Record<string, ViewId> = {};
+		for (const [k, v] of Object.entries(parsed)) {
+			if (typeof v === "string" && v.length > 0) next[k] = v as ViewId;
+		}
+		return next;
+	} catch {
+		return EMPTY_DEFAULT_APPS;
+	}
+}
+
+const defaultAppsStore = createStorageStore<WorkspaceDefaultApps>(
+	DEFAULT_APPS_KEY,
+	() => parseDefaultApps(safeGet(DEFAULT_APPS_KEY)),
+	(next) => safeSet(DEFAULT_APPS_KEY, JSON.stringify(next)),
+	EMPTY_DEFAULT_APPS,
+);
+
+/** Per-workspace user-chosen default app overrides, persisted in localStorage. */
+export function useWorkspaceDefaultApps() {
+	const defaults = useSyncExternalStore(
+		defaultAppsStore.subscribe,
+		defaultAppsStore.getSnapshot,
+		() => EMPTY_DEFAULT_APPS,
+	);
+	const setDefaultApp = useCallback((workspace: WorkspaceId, app: ViewId | null) => {
+		const current = defaultAppsStore.getSnapshot();
+		if (app === null) {
+			if (!(workspace in current)) return;
+			const next = { ...current };
+			delete next[workspace];
+			defaultAppsStore.set(next);
+			return;
+		}
+		if (current[workspace] === app) return;
+		defaultAppsStore.set({ ...current, [workspace]: app });
+	}, []);
+	return { defaults, setDefaultApp };
+}
+
+/**
+ * Resolves the default app to open a workspace in:
+ * 1. Explicit user-chosen default app for this workspace (if installed)
+ * 2. Workspace's own Pi Roam `opensWith` app (if installed)
+ * 3. Registered `RailRowCustomizer.app` (if installed)
+ * 4. Inherited ancestor `opensWith` app (if installed)
+ * 5. `fallbackApp` (CodingApp)
+ */
+export function resolveDefaultApp({
+	userDefault,
+	ownOpensWith,
+	customizerApp,
+	parentOpensWith,
+	installedAppIds,
+	fallbackApp,
+}: {
+	readonly userDefault: ViewId | undefined;
+	readonly ownOpensWith: OpensWith | undefined;
+	readonly customizerApp: ViewId | undefined;
+	readonly parentOpensWith: ViewId | undefined;
+	readonly installedAppIds: ReadonlySet<string> | undefined;
+	readonly fallbackApp: ViewId;
+}): ViewId {
+	const isInstalled = (app: ViewId | undefined): app is ViewId =>
+		app !== undefined && (installedAppIds === undefined || installedAppIds.has(app));
+
+	if (isInstalled(userDefault)) return userDefault;
+	const nativeApp = ownOpensWith?.kind === "app" ? ownOpensWith.app : undefined;
+	if (isInstalled(nativeApp)) return nativeApp;
+	if (isInstalled(customizerApp)) return customizerApp;
+	if (isInstalled(parentOpensWith)) return parentOpensWith;
+	return fallbackApp;
 }

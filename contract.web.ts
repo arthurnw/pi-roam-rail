@@ -73,8 +73,13 @@ export type RailRowCustomizer = {
 	readonly icon?: ComponentType<{ readonly row: RailRowContext }>;
 	/** Optional trailing status mark or metadata component. */
 	readonly end?: ComponentType<{ readonly row: RailRowContext }>;
-	/** Target app id to open rows of this kind in (defaults to CodingApp). */
+	/** Target app id to open rows of this kind in (fallback after user default & native opensWith). */
 	readonly app?: ViewId;
+	/**
+	 * Optional custom click handler when opening a row of this kind.
+	 * Return `true` to prevent default navigation and handle opening yourself.
+	 */
+	readonly onOpen?: (row: RailRowContext, links: Pick<Links, "open">) => boolean | undefined;
 	/**
 	 * Whether untouched rows of this kind auto-expand when they contain the active workspace.
 	 * Defaults to `true` (Projects expand to reveal the active session); set `false` for kinds
@@ -110,5 +115,21 @@ export type RailAppOverride = {
 /** Registered app-level rail overrides, keyed by app id. */
 export const RailAppOverrides = railPlugin.registry<readonly RailAppOverride[], ReadonlyMap<string, RailAppOverride>>(
 	"app-overrides",
+	{ version: 1 },
+);
+
+/** Per-app customization for "Open in <App>" in the row menu and default-app opening. */
+export type RailAppOpener = {
+	/** App id (must match a registered Pi Roam AppView id). */
+	readonly app: ViewId;
+	/** Return `false` to hide this app from "Open in <App>" for `row`. */
+	readonly canOpen?: (row: RailRowContext) => boolean;
+	/** Optional custom open handler when this app is used to open `row`. */
+	readonly open?: (row: RailRowContext, links: Pick<Links, "open">) => void;
+};
+
+/** Registered per-app row openers, keyed by app id. */
+export const RailAppOpeners = railPlugin.registry<readonly RailAppOpener[], ReadonlyMap<ViewId, RailAppOpener>>(
+	"app-openers",
 	{ version: 1 },
 );

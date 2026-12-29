@@ -307,6 +307,8 @@ main[data-anw-rail-mobile-swipe] {
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 	text-decoration: none;
+	-webkit-touch-callout: none;
+	user-select: none;
 }
 
 @media (width < 48rem) {
@@ -417,6 +419,19 @@ main[data-anw-rail-mobile-swipe] {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
+	inline-size: 100%;
+}
+
+.anw-rail-menu-badge {
+	margin-inline-start: auto;
+	padding-inline-start: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.anw-rail-menu-label {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .anw-rail-menu-icon {

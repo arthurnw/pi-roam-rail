@@ -7,10 +7,16 @@ import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { Components, componentOf, pageHold } from "@earendil-works/pi-roam/v1/web";
 import { RailView } from "@earendil-works/pi-roam/v1/web/coding";
 import { CodingRailView } from "./coding-rail-bridge.tsx";
-import { RailAppOverrides, RailModes, RailRowActions, RailRowCustomizers } from "./contract.web.ts";
+import { RailAppOpeners, RailAppOverrides, RailModes, RailRowActions, RailRowCustomizers } from "./contract.web.ts";
 import { GlobalRailHold } from "./global-rail.tsx";
 import { messages } from "./messages.ts";
-import { composeAppOverrides, composeModes, composeRowActions, composeRowCustomizers } from "./registries.ts";
+import {
+	composeAppOpeners,
+	composeAppOverrides,
+	composeModes,
+	composeRowActions,
+	composeRowCustomizers,
+} from "./registries.ts";
 import "./rail.css";
 
 export default defineFacet((host, self) => {
@@ -19,6 +25,7 @@ export default defineFacet((host, self) => {
 	host.serve(RailRowCustomizers, { compose: composeRowCustomizers });
 	host.serve(RailRowActions, { compose: composeRowActions });
 	host.serve(RailAppOverrides, { compose: composeAppOverrides });
+	host.serve(RailAppOpeners, { compose: composeAppOpeners });
 	self.contribute(Components, [componentOf(RailView, CodingRailView, { replaces: true })]);
 	pageHold(self, GlobalRailHold);
 });

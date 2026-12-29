@@ -1,7 +1,13 @@
 // Pure registry composers for `anw.rail`.
 
-import type { ComposeContext, KindName, RegistryTable } from "@earendil-works/pi-roam/v1";
-import type { RailAppOverride, RailModeEntry, RailRowAction, RailRowCustomizer } from "./contract.web.ts";
+import type { ComposeContext, KindName, RegistryTable, ViewId } from "@earendil-works/pi-roam/v1";
+import type {
+	RailAppOpener,
+	RailAppOverride,
+	RailModeEntry,
+	RailRowAction,
+	RailRowCustomizer,
+} from "./contract.web.ts";
 
 export function composeModes(
 	table: RegistryTable<readonly RailModeEntry[]>,
@@ -48,6 +54,25 @@ export function composeAppOverrides(
 			else
 				report({
 					message: `rail app override for "${entry.app}" is contributed twice`,
+					plugins: [taken.plugin, plugin],
+				});
+		}
+	}
+	return new Map([...byApp].map(([app, { entry }]) => [app, entry]));
+}
+
+export function composeAppOpeners(
+	table: RegistryTable<readonly RailAppOpener[]>,
+	{ report }: ComposeContext,
+): ReadonlyMap<ViewId, RailAppOpener> {
+	const byApp = new Map<ViewId, { readonly entry: RailAppOpener; readonly plugin: string }>();
+	for (const { value, plugin } of table) {
+		for (const entry of value) {
+			const taken = byApp.get(entry.app);
+			if (taken === undefined) byApp.set(entry.app, { entry, plugin });
+			else
+				report({
+					message: `rail app opener for "${entry.app}" is contributed twice`,
 					plugins: [taken.plugin, plugin],
 				});
 		}
