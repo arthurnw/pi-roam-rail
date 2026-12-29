@@ -5,12 +5,24 @@
 
 import type { OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useCallback, useSyncExternalStore } from "react";
+import {
+	DEFAULT_SORT_PREFS,
+	EMPTY_MANUAL_ORDERS,
+	type ManualOrderMap,
+	parseManualOrders,
+	parseSortPrefs,
+	pickSortField,
+	type RailSortField,
+	type RailSortPrefs,
+} from "./rail-sort.ts";
 
 const MODE_KEY = "anw.rail:mode";
 const LEGACY_MODE_KEY = "anw.coordinators:rail-mode";
 const FOLDS_KEY = "anw.rail:folds";
 const LEGACY_FOLDS_KEY = "anw.coordinators:rail-folds";
 const DEFAULT_APPS_KEY = "anw.rail:default-apps";
+const SORT_KEY = "anw.rail:sort";
+const MANUAL_ORDER_KEY = "anw.rail:manual-order";
 
 export const DEFAULT_DESKTOP_WIDTH = 288;
 export const MIN_DESKTOP_WIDTH = 200;
@@ -325,4 +337,52 @@ export function resolveRowManagementPermissions(input: {
 		canArchive: canManageInParent,
 		canDelete: canManageInParent,
 	};
+}
+
+const sortStore = createStorageStore<RailSortPrefs>(
+	SORT_KEY,
+	() => parseSortPrefs(safeGet(SORT_KEY)),
+	(next) => safeSet(SORT_KEY, JSON.stringify(next)),
+	DEFAULT_SORT_PREFS,
+);
+
+/** Persisted sort preferences (`field`, `direction`, `placesFirst`), synced across tabs and apps. */
+export function useRailSort() {
+	const sort = useSyncExternalStore(sortStore.subscribe, sortStore.getSnapshot, () => DEFAULT_SORT_PREFS);
+	const pickSort = useCallback((field: RailSortField) => {
+		const current = sortStore.getSnapshot();
+		const next = pickSortField(current, field);
+		if (next === current) return;
+		sortStore.set(next);
+	}, []);
+	const setPlacesFirst = useCallback((placesFirst: boolean) => {
+		const current = sortStore.getSnapshot();
+		if (current.placesFirst === placesFirst) return;
+		sortStore.set({ ...current, placesFirst });
+	}, []);
+	return { sort, setSort: sortStore.set, pickSort, setPlacesFirst };
+}
+
+const manualOrderStore = createStorageStore<ManualOrderMap>(
+	MANUAL_ORDER_KEY,
+	() => parseManualOrders(safeGet(MANUAL_ORDER_KEY)),
+	(next) => safeSet(MANUAL_ORDER_KEY, JSON.stringify(next)),
+	EMPTY_MANUAL_ORDERS,
+);
+
+/** Per-parent manual sibling orders, persisted in localStorage. */
+export function useManualOrders() {
+	const orders = useSyncExternalStore(
+		manualOrderStore.subscribe,
+		manualOrderStore.getSnapshot,
+		() => EMPTY_MANUAL_ORDERS,
+	);
+	const setParentOrder = useCallback((parentId: WorkspaceId, orderedIds: readonly WorkspaceId[]) => {
+		const current = manualOrderStore.getSnapshot();
+		manualOrderStore.set({ ...current, [parentId]: orderedIds });
+	}, []);
+	const clearManualOrders = useCallback(() => {
+		manualOrderStore.set(EMPTY_MANUAL_ORDERS);
+	}, []);
+	return { orders, setParentOrder, clearManualOrders };
 }

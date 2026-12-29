@@ -6,8 +6,19 @@ import { type KindName, PI_WORKSPACE, type WorkspaceId } from "@earendil-works/p
 import {
 	AddIcon,
 	AddThing,
+	ArrowDownwardIcon,
+	ArrowUpwardIcon,
+	CalendarMonthIcon,
+	CheckIcon,
+	FolderIcon,
+	HistoryIcon,
+	Menu,
+	MenuIcon,
+	RestartAltIcon,
+	TitleIcon,
 	useMessages,
 	useMessageText,
+	usePopup,
 	useRegistry,
 	useSheet,
 	useWorkspace,
@@ -15,11 +26,133 @@ import {
 import { useMemo } from "react";
 import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes } from "./contract.web.ts";
 import { messages } from "./messages.ts";
-import { useRailMode } from "./rail-state.ts";
+import { type RailSortField, SORT_FIELDS } from "./rail-sort.ts";
+import { useManualOrders, useRailMode, useRailSort } from "./rail-state.ts";
 import { AllWorkspacesTree } from "./rail-tree.tsx";
 
 const NEW_SHEET = "anw-rail-new";
 const PI_READ = ["info"] as const;
+
+function SortArrowsIcon() {
+	return (
+		<svg aria-hidden="true" fill="none" height="16" viewBox="0 0 16 16" width="16">
+			<title>Sort</title>
+			<path
+				d="M5.25 3.25v9.5m0-9.5L3 5.5m2.25-2.25L7.5 5.5M10.75 12.75v-9.5m0 9.5L8.5 10.5m2.25 2.25L13 10.5"
+				stroke="currentColor"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				strokeWidth="1.35"
+			/>
+		</svg>
+	);
+}
+
+function RailSortMenu() {
+	const { t } = useMessages(messages);
+	const popup = usePopup();
+	const { sort, pickSort, setPlacesFirst } = useRailSort();
+	const { orders, clearManualOrders } = useManualOrders();
+	const hasManualOrders = Object.keys(orders).length > 0;
+
+	const labelOf = (field: RailSortField): string => {
+		switch (field) {
+			case "updated":
+				return t("sortUpdated");
+			case "created":
+				return t("sortCreated");
+			case "name":
+				return t("sortName");
+			case "manual":
+				return t("sortManual");
+		}
+	};
+
+	const iconOf = (field: RailSortField) => {
+		switch (field) {
+			case "updated":
+				return <HistoryIcon />;
+			case "created":
+				return <CalendarMonthIcon />;
+			case "name":
+				return <TitleIcon />;
+			case "manual":
+				return <MenuIcon />;
+		}
+	};
+
+	const activeLabel = `${t("sortBy")}: ${labelOf(sort.field)}`;
+
+	return (
+		<Menu.Root popup={popup}>
+			<Menu.Trigger
+				render={
+					<IconButton
+						aria-label={activeLabel}
+						className="anw-rail-sort-btn"
+						data-anw-rail-sort=""
+						data-sort-field={sort.field}
+						density="compact"
+						hierarchy="tertiary"
+						onClick={(event) => event.stopPropagation()}
+						title={activeLabel}
+					/>
+				}
+			>
+				<SortArrowsIcon />
+			</Menu.Trigger>
+			<Menu.Portal>
+				<Menu.Positioner align="end" sideOffset={4}>
+					<Menu.Popup className="anw-rail-menu">
+						{SORT_FIELDS.map(({ field, directional }) => {
+							const active = sort.field === field;
+							const endAdornment = active ? (
+								directional ? (
+									sort.direction === "ascending" ? (
+										<ArrowUpwardIcon />
+									) : (
+										<ArrowDownwardIcon />
+									)
+								) : (
+									<CheckIcon />
+								)
+							) : undefined;
+							return (
+								<Menu.Item
+									closeOnClick={false}
+									endAdornment={endAdornment}
+									icon={iconOf(field)}
+									key={field}
+									onClick={() => pickSort(field)}
+								>
+									{labelOf(field)}
+								</Menu.Item>
+							);
+						})}
+						<Menu.Separator />
+						<Menu.Item
+							closeOnClick={false}
+							disabled={sort.field === "manual"}
+							endAdornment={sort.placesFirst ? <CheckIcon /> : undefined}
+							icon={<FolderIcon />}
+							onClick={() => setPlacesFirst(!sort.placesFirst)}
+						>
+							{t("placesFirst")}
+						</Menu.Item>
+						{sort.field === "manual" && hasManualOrders ? (
+							<>
+								<Menu.Separator />
+								<Menu.Item icon={<RestartAltIcon />} onClick={clearManualOrders}>
+									{t("resetManualOrder")}
+								</Menu.Item>
+							</>
+						) : null}
+					</Menu.Popup>
+				</Menu.Positioner>
+			</Menu.Portal>
+		</Menu.Root>
+	);
+}
 
 export function UnifiedRail({
 	root = PI_WORKSPACE,
@@ -124,34 +257,42 @@ export function UnifiedRail({
 										{t("all")}
 									</button>
 								</div>
+								<div className="anw-rail-header-actions">
+									{activeMode === undefined ? <RailSortMenu /> : null}
+									{canMakeNew ? (
+										<IconButton
+											aria-label={newLabel}
+											className="anw-rail-new-icon"
+											data-anw-rail-new=""
+											density="compact"
+											hierarchy="tertiary"
+											onClick={(event) => {
+												event.stopPropagation();
+												handleNew();
+											}}
+										>
+											<AddIcon />
+										</IconButton>
+									) : null}
+								</div>
+							</div>
+						) : (
+							<div className="anw-rail-toggle-bar">
 								{canMakeNew ? (
-									<IconButton
-										aria-label={newLabel}
-										className="anw-rail-new-icon"
+									<Button
+										className="anw-rail-new-btn"
 										data-anw-rail-new=""
 										density="compact"
 										hierarchy="tertiary"
-										onClick={(event) => {
-											event.stopPropagation();
-											handleNew();
-										}}
+										iconStart={<AddIcon />}
+										onClick={handleNew}
 									>
-										<AddIcon />
-									</IconButton>
+										{newLabel}
+									</Button>
 								) : null}
+								<RailSortMenu />
 							</div>
-						) : canMakeNew ? (
-							<Button
-								className="anw-rail-new-btn"
-								data-anw-rail-new=""
-								density="compact"
-								hierarchy="tertiary"
-								iconStart={<AddIcon />}
-								onClick={handleNew}
-							>
-								{newLabel}
-							</Button>
-						) : null}
+						)}
 					</div>
 					<div className="anw-rail-scroll">
 						{activeMode ? (

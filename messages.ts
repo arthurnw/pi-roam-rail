@@ -31,5 +31,13 @@ export const messages = railPlugin.messages({
 		inbox: "Inbox",
 		inboxCount: (count: number) => `Inbox (${count})`,
 		resizeRail: "Resize sidebar",
+		sortBy: "Sort by",
+		sortUpdated: "Last updated",
+		sortCreated: "Created",
+		sortName: "Name",
+		sortManual: "Manual",
+		placesFirst: "Places first",
+		resetManualOrder: "Reset manual order",
+		dragToReorder: "Drag to reorder",
 	},
 });

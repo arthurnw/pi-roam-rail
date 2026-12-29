@@ -65,13 +65,18 @@ import {
 	type CSSProperties,
 	type FormEvent,
 	type MouseEvent,
+	type ReactNode,
+	type PointerEvent as ReactPointerEvent,
+	type RefObject,
 	type TouchEvent,
+	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
 	type RailAppOpener,
 	RailAppOpeners,
@@ -81,6 +86,7 @@ import {
 	RailRowCustomizers,
 } from "./contract.web.ts";
 import { messages } from "./messages.ts";
+import { type ManualOrderMap, type RailSortPrefs, reorderSiblings, sortChildRows } from "./rail-sort.ts";
 import {
 	filterVisibleChildren,
 	filterWorkspaceApps,
@@ -88,6 +94,8 @@ import {
 	type RowManagementPermissions,
 	resolveDefaultApp,
 	resolveRowManagementPermissions,
+	useManualOrders,
+	useRailSort,
 	useWorkspaceDefaultApps,
 	useWorkspaceFolds,
 	type WorkspaceDefaultApps,
@@ -101,6 +109,147 @@ const INFO_READ = ["info"] as const;
 const SETTINGS_FACE = { kind: "settings" } as const;
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_MOVE_PX = 10;
+const DRAG_THRESHOLD_PX = 6;
+
+type DragPayload = {
+	readonly workspace: WorkspaceId;
+	readonly name: string;
+	readonly parentId: WorkspaceId;
+	readonly siblingIds: readonly WorkspaceId[];
+};
+
+type DropTarget = {
+	readonly parentId: WorkspaceId;
+	readonly targetId: WorkspaceId;
+	readonly edge: "before" | "after";
+};
+
+type DragController = {
+	readonly enabled: boolean;
+	readonly draggingId: WorkspaceId | null;
+	readonly dropTarget: DropTarget | null;
+	readonly suppressClick: RefObject<boolean>;
+	readonly start: (payload: DragPayload) => (event: ReactPointerEvent<HTMLElement>) => void;
+};
+
+function useManualReorderDrag(
+	enabled: boolean,
+	onReorder: (parentId: WorkspaceId, orderedIds: readonly WorkspaceId[]) => void,
+): { readonly controller: DragController; readonly ghost: ReactNode } {
+	const [drag, setDrag] = useState<{ readonly payload: DragPayload; readonly x: number; readonly y: number } | null>(
+		null,
+	);
+	const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+	const suppressClick = useRef(false);
+	const onReorderRef = useRef(onReorder);
+	onReorderRef.current = onReorder;
+
+	const start = useCallback(
+		(payload: DragPayload) => (down: ReactPointerEvent<HTMLElement>) => {
+			if (!enabled) return;
+			if (down.button !== 0 || down.pointerType === "touch") return;
+			const targetEl = down.target as HTMLElement | null;
+			if (targetEl?.closest("button, [data-anw-rail-more], .anw-rail-fold")) return;
+
+			suppressClick.current = false;
+			const origin = { x: down.clientX, y: down.clientY };
+			let started = false;
+
+			const findDropTarget = (x: number, y: number): DropTarget | null => {
+				const element = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-rail-item]");
+				if (!element) return null;
+				const targetParent = element.dataset.railParent as WorkspaceId | undefined;
+				const targetId = element.dataset.railItem as WorkspaceId | undefined;
+				if (!targetParent || !targetId) return null;
+				if (targetParent !== payload.parentId || targetId === payload.workspace) return null;
+				const rect = element.getBoundingClientRect();
+				const edge: "before" | "after" = y < rect.top + rect.height / 2 ? "before" : "after";
+				return { parentId: targetParent, targetId, edge };
+			};
+
+			const finish = () => {
+				window.removeEventListener("pointermove", move);
+				window.removeEventListener("pointerup", up);
+				window.removeEventListener("pointercancel", finish);
+				window.removeEventListener("keydown", onKeyDown);
+				setDrag(null);
+				setDropTarget(null);
+			};
+
+			const move = (event: PointerEvent) => {
+				if (!started && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < DRAG_THRESHOLD_PX) {
+					return;
+				}
+				started = true;
+				setDrag({ payload, x: event.clientX, y: event.clientY });
+				setDropTarget(findDropTarget(event.clientX, event.clientY));
+			};
+
+			const up = (event: PointerEvent) => {
+				if (started) {
+					suppressClick.current = true;
+					// Clear suppressClick after the click event loop tick in case pointerup occurred off-link.
+					setTimeout(() => {
+						suppressClick.current = false;
+					}, 0);
+					const target = findDropTarget(event.clientX, event.clientY);
+					if (target !== null) {
+						const next = reorderSiblings(payload.siblingIds, payload.workspace, target.targetId, target.edge);
+						if (next !== null) onReorderRef.current(payload.parentId, next);
+					}
+				}
+				finish();
+			};
+
+			const onKeyDown = (event: KeyboardEvent) => {
+				if (event.key === "Escape") finish();
+			};
+
+			window.addEventListener("pointermove", move);
+			window.addEventListener("pointerup", up);
+			window.addEventListener("pointercancel", finish);
+			window.addEventListener("keydown", onKeyDown);
+		},
+		[enabled],
+	);
+
+	const controller: DragController = useMemo(
+		() => ({
+			enabled,
+			draggingId: drag?.payload.workspace ?? null,
+			dropTarget,
+			suppressClick,
+			start,
+		}),
+		[enabled, drag?.payload.workspace, dropTarget, start],
+	);
+
+	const ghost =
+		drag !== null && typeof document !== "undefined"
+			? createPortal(
+					<div aria-hidden className="anw-rail-drag-ghost" style={{ left: drag.x + 12, top: drag.y + 8 }}>
+						{drag.payload.name}
+					</div>,
+					document.body,
+				)
+			: null;
+
+	return { controller, ghost };
+}
+
+function DragGripIcon() {
+	return (
+		<svg aria-hidden="true" fill="currentColor" height="12" viewBox="0 0 12 12" width="12">
+			<title>Drag to reorder</title>
+			<circle cx="4" cy="2.5" r="1" />
+			<circle cx="8" cy="2.5" r="1" />
+			<circle cx="4" cy="6" r="1" />
+			<circle cx="8" cy="6" r="1" />
+			<circle cx="4" cy="9.5" r="1" />
+			<circle cx="8" cy="9.5" r="1" />
+		</svg>
+	);
+}
 
 export function AllWorkspacesTree({
 	root = PI_WORKSPACE,
@@ -118,41 +267,63 @@ export function AllWorkspacesTree({
 	const hold = useWorkspace(root, ROOT_READ);
 	const { folds, setFold } = useWorkspaceFolds();
 	const { defaults, setDefaultApp } = useWorkspaceDefaultApps();
+	const { sort } = useRailSort();
+	const { orders: manualOrders, setParentOrder } = useManualOrders();
+	const { controller: drag, ghost } = useManualReorderDrag(sort.field === "manual", setParentOrder);
 	const activeAncestors = useMemo(
 		() => new Set<string>(activePath.length > 1 ? activePath.slice(0, -1) : []),
 		[activePath],
 	);
 
-	if (hold.kind !== "ready") return null;
+	const rootId = hold.kind === "ready" ? hold.held.data.info.workspace : undefined;
+	const rootRows = hold.kind === "ready" ? hold.held.data.children.rows : undefined;
+	const sortedRootRows = useMemo(
+		() => (rootRows && rootId ? sortChildRows(rootRows, sort, manualOrders[rootId]) : []),
+		[rootRows, rootId, sort, manualOrders],
+	);
+	const rootSiblingIds = useMemo(() => sortedRootRows.map((row) => row.workspace), [sortedRootRows]);
+
+	if (hold.kind !== "ready" || rootId === undefined) return null;
 
 	const rootInfo = hold.held.data.info;
-	const rootId = rootInfo.workspace;
 	const rootOpensWith = rootInfo.opensWith?.kind === "app" ? rootInfo.opensWith.app : undefined;
 
 	return (
-		<ul className="anw-rail-tree" data-anw-rail-tree="">
-			{hold.held.data.children.rows.map((row) => (
-				<TreeNode
-					activeAncestors={activeAncestors}
-					activePath={activePath}
-					activeWorkspace={activeWorkspace}
-					defaultApps={defaults}
-					depth={0}
-					folds={folds}
-					inCoding={inCoding}
-					key={row.workspace}
-					onNavigate={onNavigate}
-					onSetDefaultApp={setDefaultApp}
-					onSetFold={setFold}
-					parentKind={rootInfo.kind}
-					parentOpensWith={rootOpensWith}
-					parentSummary={null}
-					path={[rootId, row.workspace]}
-					root={rootId}
-					row={row}
-				/>
-			))}
-		</ul>
+		<>
+			<ul
+				className="anw-rail-tree"
+				data-anw-rail-tree=""
+				data-dragging={drag.draggingId !== null ? "true" : undefined}
+			>
+				{sortedRootRows.map((row) => (
+					<TreeNode
+						activeAncestors={activeAncestors}
+						activePath={activePath}
+						activeWorkspace={activeWorkspace}
+						defaultApps={defaults}
+						depth={0}
+						drag={drag}
+						folds={folds}
+						inCoding={inCoding}
+						key={row.workspace}
+						manualOrders={manualOrders}
+						onNavigate={onNavigate}
+						onSetDefaultApp={setDefaultApp}
+						onSetFold={setFold}
+						parentId={rootId}
+						parentKind={rootInfo.kind}
+						parentOpensWith={rootOpensWith}
+						parentSummary={null}
+						path={[rootId, row.workspace]}
+						root={rootId}
+						row={row}
+						siblingIds={rootSiblingIds}
+						sort={sort}
+					/>
+				))}
+			</ul>
+			{ghost}
+		</>
 	);
 }
 
@@ -170,6 +341,9 @@ function TreeChildren({
 	activeAncestors,
 	folds,
 	defaultApps,
+	sort,
+	manualOrders,
+	drag,
 	inCoding,
 	onSetFold,
 	onSetDefaultApp,
@@ -188,6 +362,9 @@ function TreeChildren({
 	readonly activeAncestors: ReadonlySet<string>;
 	readonly folds: WorkspaceFolds;
 	readonly defaultApps: WorkspaceDefaultApps;
+	readonly sort: RailSortPrefs;
+	readonly manualOrders: ManualOrderMap;
+	readonly drag: DragController;
 	readonly inCoding: boolean;
 	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
 	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
@@ -195,8 +372,15 @@ function TreeChildren({
 }) {
 	const { t } = useMessages(messages);
 	const hold = useWorkspace(workspace, CHILDREN_READ);
+	const rawRows = hold.kind === "ready" ? hold.held.data.children.rows : undefined;
+	const rows = useMemo(() => {
+		if (!rawRows) return [];
+		const visible = filterVisibleChildren(rawRows, hiddenChildIds);
+		return sortChildRows(visible, sort, manualOrders[workspace]);
+	}, [rawRows, hiddenChildIds, sort, manualOrders, workspace]);
+	const siblingIds = useMemo(() => rows.map((row) => row.workspace), [rows]);
+
 	if (hold.kind !== "ready") return null;
-	const rows = filterVisibleChildren(hold.held.data.children.rows, hiddenChildIds);
 	if (rows.length === 0) {
 		return (
 			<li className="anw-rail-quiet" style={{ "--rail-depth": depth } as CSSProperties}>
@@ -213,18 +397,23 @@ function TreeChildren({
 					activeWorkspace={activeWorkspace}
 					defaultApps={defaultApps}
 					depth={depth}
+					drag={drag}
 					folds={folds}
 					inCoding={inCoding}
 					key={row.workspace}
+					manualOrders={manualOrders}
 					onNavigate={onNavigate}
 					onSetDefaultApp={onSetDefaultApp}
 					onSetFold={onSetFold}
+					parentId={workspace}
 					parentKind={parentKind}
 					parentOpensWith={parentOpensWith}
 					parentSummary={parentSummary}
 					path={[...path, row.workspace]}
 					root={root}
 					row={row}
+					siblingIds={siblingIds}
+					sort={sort}
 				/>
 			))}
 		</>
@@ -244,6 +433,8 @@ type RowDialog = { readonly kind: "rename" } | { readonly kind: "move" } | { rea
 function TreeNode({
 	row,
 	root,
+	parentId,
+	siblingIds,
 	depth,
 	path,
 	parentKind,
@@ -254,6 +445,9 @@ function TreeNode({
 	activeAncestors,
 	folds,
 	defaultApps,
+	sort,
+	manualOrders,
+	drag,
 	inCoding,
 	onSetFold,
 	onSetDefaultApp,
@@ -261,6 +455,8 @@ function TreeNode({
 }: {
 	readonly row: ChildRow;
 	readonly root: WorkspaceId;
+	readonly parentId: WorkspaceId;
+	readonly siblingIds: readonly WorkspaceId[];
 	readonly depth: number;
 	readonly path: readonly WorkspaceId[];
 	readonly parentKind: KindName;
@@ -271,6 +467,9 @@ function TreeNode({
 	readonly activeAncestors: ReadonlySet<string>;
 	readonly folds: WorkspaceFolds;
 	readonly defaultApps: WorkspaceDefaultApps;
+	readonly sort: RailSortPrefs;
+	readonly manualOrders: ManualOrderMap;
+	readonly drag: DragController;
 	readonly inCoding: boolean;
 	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
 	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
@@ -498,6 +697,11 @@ function TreeNode({
 	};
 
 	const onLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+		if (drag.suppressClick.current) {
+			drag.suppressClick.current = false;
+			event.preventDefault();
+			return;
+		}
 		if (longPressFired.current) {
 			longPressFired.current = false;
 			event.preventDefault();
@@ -573,13 +777,29 @@ function TreeNode({
 			? () => <CodingFallbackIcon row={codingRailRow} />
 			: (ResolvedKindIcon ?? FallbackKindIcon);
 
+	const manualSortable = drag.enabled && siblingIds.length > 1;
+	const isDraggingRow = drag.draggingId === row.workspace;
+	const dropEdge =
+		drag.dropTarget !== null && drag.dropTarget.parentId === parentId && drag.dropTarget.targetId === row.workspace
+			? drag.dropTarget.edge
+			: undefined;
+	const onRowPointerDown = manualSortable
+		? drag.start({ workspace: row.workspace, name: row.name, parentId, siblingIds })
+		: undefined;
+
 	const rowInner = (
 		<>
+			{manualSortable ? (
+				<span aria-hidden className="anw-rail-drag-grip" title={t("dragToReorder")}>
+					<DragGripIcon />
+				</span>
+			) : null}
 			<a
 				aria-current={active ? "page" : undefined}
 				className="anw-rail-link"
 				data-active={active ? "" : undefined}
 				data-coding-row={row.workspace}
+				draggable={manualSortable ? false : undefined}
 				href={href}
 				onClick={onLinkClick}
 			>
@@ -669,7 +889,13 @@ function TreeNode({
 						className={rowClasses}
 						data-active={active ? "true" : undefined}
 						data-anw-rail-kind={row.kind}
+						data-dragging={isDraggingRow ? "true" : undefined}
+						data-drop-edge={dropEdge}
 						data-foldable={foldable ? "true" : undefined}
+						data-manual-sortable={manualSortable ? "true" : undefined}
+						data-rail-item={row.workspace}
+						data-rail-parent={parentId}
+						onPointerDown={onRowPointerDown}
 						onTouchCancel={clearLongPress}
 						onTouchEnd={clearLongPress}
 						onTouchMove={onTouchMove}
@@ -695,7 +921,13 @@ function TreeNode({
 								className={rowClasses}
 								data-active={active ? "true" : undefined}
 								data-anw-rail-kind={row.kind}
+								data-dragging={isDraggingRow ? "true" : undefined}
+								data-drop-edge={dropEdge}
 								data-foldable={foldable ? "true" : undefined}
+								data-manual-sortable={manualSortable ? "true" : undefined}
+								data-rail-item={row.workspace}
+								data-rail-parent={parentId}
+								onPointerDown={onRowPointerDown}
 								onTouchCancel={clearLongPress}
 								onTouchEnd={clearLongPress}
 								onTouchMove={onTouchMove}
@@ -752,9 +984,11 @@ function TreeNode({
 						activeWorkspace={activeWorkspace}
 						defaultApps={defaultApps}
 						depth={depth + 1}
+						drag={drag}
 						folds={folds}
 						hiddenChildIds={hiddenChildIds}
 						inCoding={inCoding}
+						manualOrders={manualOrders}
 						onNavigate={onNavigate}
 						onSetDefaultApp={onSetDefaultApp}
 						onSetFold={onSetFold}
@@ -763,6 +997,7 @@ function TreeNode({
 						parentSummary={summary}
 						path={path}
 						root={root}
+						sort={sort}
 						workspace={row.workspace}
 					/>
 				</ul>
