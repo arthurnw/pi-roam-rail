@@ -258,3 +258,35 @@ export function filterVisibleChildren<T extends { readonly workspace: WorkspaceI
 	if (hiddenChildIds === undefined || hiddenChildIds.size === 0) return rows;
 	return rows.filter((row) => !hiddenChildIds.has(row.workspace));
 }
+
+export type WorkspaceAppCandidate = {
+	readonly id: ViewId;
+	readonly listed: boolean;
+	readonly route: unknown;
+};
+
+/**
+ * Filters registered Pi Roam apps down to those that can open individual workspaces/sessions.
+ * - Omits unlisted apps (`listed: false`).
+ * - Respects explicit `RailAppOpener.canOpen` predicates when registered.
+ * - Apps without a workspace route (e.g. `pi.home`, `anw.spend`) are excluded unless they
+ *   explicitly register a `RailAppOpener`.
+ */
+export function filterWorkspaceApps<T extends WorkspaceAppCandidate, Row>(
+	apps: Iterable<T>,
+	appOpeners: ReadonlyMap<ViewId, { readonly canOpen?: (row: Row) => boolean }> | undefined,
+	row: Row,
+): readonly T[] {
+	const list: T[] = [];
+	for (const app of apps) {
+		if (!app.listed) continue;
+		const opener = appOpeners?.get(app.id);
+		if (opener?.canOpen) {
+			if (!opener.canOpen(row)) continue;
+		} else if (!opener && app.route === undefined) {
+			continue;
+		}
+		list.push(app);
+	}
+	return list;
+}

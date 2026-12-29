@@ -6,32 +6,52 @@
 // - Default app resolution: user default > native workspace opensWith > customizer app > parent opensWith > CodingApp
 // - Extensible row menu via kebab (⋯), desktop right-click, and touch long-press with dynamic "Open in <App>" & "Set default app"
 
-import { IconButton } from "@earendil-works/elanor-react";
+import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu";
+import { Menu as ElanorMenu, IconButton } from "@earendil-works/elanor-react";
 import { type ChildRow, type KindName, PI_WORKSPACE, type ViewId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	ActionRow,
 	Apps,
+	AppsIcon,
+	AutoAwesomeIcon,
 	CheckIcon,
+	ChevronRightIcon,
+	ChoiceRow,
 	ContextMenu,
 	FolderIcon,
 	FolderOpenIcon,
 	KeyboardArrowDownIcon,
 	Menu,
 	MoreHorizIcon,
+	OpenInNewIcon,
 	type RegisteredApp,
+	RowHeading,
+	RowList,
+	RowSheet,
 	SettingsIcon,
 	useAction,
 	useKindIcon,
 	useLinks,
 	useMessages,
 	useMessageText,
+	useNames,
+	useNarrowViewport,
 	usePopup,
 	useRegistry,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
-import { type ComponentType, type CSSProperties, type MouseEvent, type TouchEvent, useMemo, useRef } from "react";
+import {
+	type ComponentType,
+	type CSSProperties,
+	type MouseEvent,
+	type TouchEvent,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	type RailAppOpener,
 	RailAppOpeners,
@@ -43,6 +63,7 @@ import {
 import { messages } from "./messages.ts";
 import {
 	filterVisibleChildren,
+	filterWorkspaceApps,
 	isActiveInHiddenChild,
 	resolveDefaultApp,
 	useWorkspaceDefaultApps,
@@ -234,9 +255,12 @@ function TreeNode({
 	const codingRows = useRegistry(CodingRailRows);
 	const codingActions = useRegistry(CodingRailActions);
 	const iconOf = useKindIcon();
+	const names = useNames();
+	const narrow = useNarrowViewport();
 
 	const menuPopup = usePopup();
 	const contextPopup = usePopup();
+	const [sheetOpen, setSheetOpen] = useState(false);
 
 	const isPresent = row.presence.kind === "present";
 	const summary = row.presence.kind === "present" ? row.presence.summary : null;
@@ -355,7 +379,11 @@ function TreeNode({
 		longPressTimer.current = setTimeout(() => {
 			longPressTimer.current = null;
 			longPressFired.current = true;
-			menuPopup.onOpenChange(true);
+			if (narrow) {
+				setSheetOpen(true);
+			} else {
+				menuPopup.onOpenChange(true);
+			}
 		}, LONG_PRESS_MS);
 	};
 
@@ -416,14 +444,8 @@ function TreeNode({
 
 	const listedApps = useMemo((): readonly RegisteredApp[] => {
 		if (!appsRegistry) return [];
-		const list: RegisteredApp[] = [];
-		for (const { value: app } of appsRegistry.byId.values()) {
-			if (!app.listed) continue;
-			const opener = appOpeners?.get(app.id);
-			if (opener?.canOpen && !opener.canOpen(rowContext)) continue;
-			list.push(app);
-		}
-		return list;
+		const registered = Array.from(appsRegistry.byId.values(), ({ value }) => value);
+		return filterWorkspaceApps(registered, appOpeners, rowContext);
 	}, [appsRegistry, appOpeners, rowContext]);
 
 	const menuProps = {
@@ -441,96 +463,152 @@ function TreeNode({
 		onNavigate,
 	};
 
+	const kindTitle = names.kind(row.kind);
+	const FallbackKindIcon = iconOf(row.kind) ?? FolderIcon;
+	const SheetRowIcon: ComponentType = CustomIcon
+		? () => <CustomIcon row={rowContext} />
+		: CodingFallbackIcon
+			? () => <CodingFallbackIcon row={codingRailRow} />
+			: (ResolvedKindIcon ?? FallbackKindIcon);
+
+	const rowInner = (
+		<>
+			<a
+				aria-current={active ? "page" : undefined}
+				className="anw-rail-link"
+				data-active={active ? "" : undefined}
+				data-coding-row={row.workspace}
+				href={href}
+				onClick={onLinkClick}
+			>
+				{CustomIcon ? (
+					<span className="anw-rail-icon">
+						<CustomIcon row={rowContext} />
+					</span>
+				) : CodingFallbackIcon ? (
+					<span className="anw-rail-icon">
+						<CodingFallbackIcon row={codingRailRow} />
+					</span>
+				) : ResolvedKindIcon ? (
+					<span className="anw-rail-icon">
+						<ResolvedKindIcon />
+					</span>
+				) : null}
+				<span className="anw-rail-name">{row.name}</span>
+			</a>
+			{foldable ? (
+				<button
+					aria-expanded={isOpen}
+					aria-label={row.name}
+					className="anw-rail-fold"
+					onClick={(event) => {
+						event.stopPropagation();
+						onSetFold(row.workspace, !isOpen);
+					}}
+					type="button"
+				>
+					<KeyboardArrowDownIcon />
+				</button>
+			) : null}
+			<span className="anw-rail-end">
+				{CustomEnd ? <CustomEnd row={rowContext} /> : status ? <SessionStatusMark status={status} /> : null}
+				{narrow ? (
+					<IconButton
+						aria-label={t("rowActions", rowContext.name)}
+						className="anw-rail-more"
+						data-anw-rail-more=""
+						density="compact"
+						hierarchy="tertiary"
+						onClick={(event) => {
+							event.stopPropagation();
+							setSheetOpen(true);
+						}}
+					>
+						<MoreHorizIcon />
+					</IconButton>
+				) : (
+					<Menu.Root popup={menuPopup}>
+						<Menu.Trigger
+							render={
+								<IconButton
+									aria-label={t("rowActions", rowContext.name)}
+									className="anw-rail-more"
+									data-anw-rail-more=""
+									density="compact"
+									hierarchy="tertiary"
+									onClick={(event) => event.stopPropagation()}
+								/>
+							}
+						>
+							<MoreHorizIcon />
+						</Menu.Trigger>
+						<Menu.Portal>
+							<Menu.Positioner align="end" sideOffset={4}>
+								<Menu.Popup className="anw-rail-menu">
+									<RowMenuContent {...menuProps} parts={Menu} />
+								</Menu.Popup>
+							</Menu.Positioner>
+						</Menu.Portal>
+					</Menu.Root>
+				)}
+			</span>
+		</>
+	);
+
 	return (
 		<li>
-			<ContextMenu.Root popup={contextPopup}>
-				<ContextMenu.Trigger
-					render={
-						<div
-							className={rowClasses}
-							data-active={active ? "true" : undefined}
-							data-anw-rail-kind={row.kind}
-							data-foldable={foldable ? "true" : undefined}
-							onTouchCancel={clearLongPress}
-							onTouchEnd={clearLongPress}
-							onTouchMove={onTouchMove}
-							onTouchStart={onTouchStart}
-							style={{ "--rail-depth": depth } as CSSProperties}
-						/>
-					}
-				>
-					<a
-						aria-current={active ? "page" : undefined}
-						className="anw-rail-link"
-						data-active={active ? "" : undefined}
-						data-coding-row={row.workspace}
-						href={href}
-						onClick={onLinkClick}
+			{narrow ? (
+				<>
+					<div
+						className={rowClasses}
+						data-active={active ? "true" : undefined}
+						data-anw-rail-kind={row.kind}
+						data-foldable={foldable ? "true" : undefined}
+						onTouchCancel={clearLongPress}
+						onTouchEnd={clearLongPress}
+						onTouchMove={onTouchMove}
+						onTouchStart={onTouchStart}
+						style={{ "--rail-depth": depth } as CSSProperties}
 					>
-						{CustomIcon ? (
-							<span className="anw-rail-icon">
-								<CustomIcon row={rowContext} />
-							</span>
-						) : CodingFallbackIcon ? (
-							<span className="anw-rail-icon">
-								<CodingFallbackIcon row={codingRailRow} />
-							</span>
-						) : ResolvedKindIcon ? (
-							<span className="anw-rail-icon">
-								<ResolvedKindIcon />
-							</span>
-						) : null}
-						<span className="anw-rail-name">{row.name}</span>
-					</a>
-					{foldable ? (
-						<button
-							aria-expanded={isOpen}
-							aria-label={row.name}
-							className="anw-rail-fold"
-							onClick={(event) => {
-								event.stopPropagation();
-								onSetFold(row.workspace, !isOpen);
-							}}
-							type="button"
-						>
-							<KeyboardArrowDownIcon />
-						</button>
+						{rowInner}
+					</div>
+					{sheetOpen ? (
+						<RowMenuSheet
+							{...menuProps}
+							Icon={SheetRowIcon}
+							line={kindTitle === row.name ? null : kindTitle}
+							onClose={() => setSheetOpen(false)}
+						/>
 					) : null}
-					<span className="anw-rail-end">
-						{CustomEnd ? <CustomEnd row={rowContext} /> : status ? <SessionStatusMark status={status} /> : null}
-						<Menu.Root popup={menuPopup}>
-							<Menu.Trigger
-								render={
-									<IconButton
-										aria-label={t("rowActions", rowContext.name)}
-										className="anw-rail-more"
-										data-anw-rail-more=""
-										density="compact"
-										hierarchy="tertiary"
-										onClick={(event) => event.stopPropagation()}
-									/>
-								}
-							>
-								<MoreHorizIcon />
-							</Menu.Trigger>
-							<Menu.Portal>
-								<Menu.Positioner align="end" sideOffset={4}>
-									<Menu.Popup className="anw-rail-menu">
-										<RowMenuContent {...menuProps} parts={Menu} />
-									</Menu.Popup>
-								</Menu.Positioner>
-							</Menu.Portal>
-						</Menu.Root>
-					</span>
-				</ContextMenu.Trigger>
-				<ContextMenu.Portal>
-					<ContextMenu.Positioner>
-						<ContextMenu.Popup className="anw-rail-menu">
-							<RowMenuContent {...menuProps} parts={ContextMenu} />
-						</ContextMenu.Popup>
-					</ContextMenu.Positioner>
-				</ContextMenu.Portal>
-			</ContextMenu.Root>
+				</>
+			) : (
+				<ContextMenu.Root popup={contextPopup}>
+					<ContextMenu.Trigger
+						render={
+							<div
+								className={rowClasses}
+								data-active={active ? "true" : undefined}
+								data-anw-rail-kind={row.kind}
+								data-foldable={foldable ? "true" : undefined}
+								onTouchCancel={clearLongPress}
+								onTouchEnd={clearLongPress}
+								onTouchMove={onTouchMove}
+								onTouchStart={onTouchStart}
+								style={{ "--rail-depth": depth } as CSSProperties}
+							/>
+						}
+					>
+						{rowInner}
+					</ContextMenu.Trigger>
+					<ContextMenu.Portal>
+						<ContextMenu.Positioner>
+							<ContextMenu.Popup className="anw-rail-menu">
+								<RowMenuContent {...menuProps} parts={ContextMenu} />
+							</ContextMenu.Popup>
+						</ContextMenu.Positioner>
+					</ContextMenu.Portal>
+				</ContextMenu.Root>
+			)}
 			{isOpen ? (
 				<ul className="anw-rail-tree">
 					<TreeChildren
@@ -557,24 +635,9 @@ function TreeNode({
 	);
 }
 
-type MenuParts = Pick<typeof Menu, "Item" | "Separator" | "Group" | "GroupLabel">;
+type MenuParts = Pick<typeof Menu, "Item" | "Separator">;
 
-function RowMenuContent({
-	parts,
-	rowContext,
-	codingRailRow,
-	customizerActions,
-	globalActions,
-	codingRowActions,
-	codingActions,
-	listedApps,
-	appOpeners,
-	defaultApp,
-	userDefaultApp,
-	onSetDefaultApp,
-	onNavigate,
-}: {
-	readonly parts: MenuParts;
+type SharedRowMenuProps = {
 	readonly rowContext: RailRowContext;
 	readonly codingRailRow: RailRow;
 	readonly customizerActions: readonly RailRowAction[] | undefined;
@@ -613,13 +676,24 @@ function RowMenuContent({
 	readonly userDefaultApp: ViewId | undefined;
 	readonly onSetDefaultApp: (app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
-}) {
-	const { t } = useMessages(messages);
+};
+
+function useResolvedRowActions({
+	rowContext,
+	codingRailRow,
+	customizerActions,
+	globalActions,
+	codingRowActions,
+	codingActions,
+}: Pick<
+	SharedRowMenuProps,
+	"rowContext" | "codingRailRow" | "customizerActions" | "globalActions" | "codingRowActions" | "codingActions"
+>): readonly ResolvedAction[] {
 	const text = useMessageText();
 	const links = useLinks();
 	const { overlap } = useAction();
 
-	const customItems = useMemo((): readonly ResolvedAction[] => {
+	return useMemo((): readonly ResolvedAction[] => {
 		const seen = new Set<string>();
 		const list: ResolvedAction[] = [];
 
@@ -671,6 +745,34 @@ function RowMenuContent({
 		rowContext,
 		text,
 	]);
+}
+
+function RowMenuContent({
+	parts,
+	rowContext,
+	codingRailRow,
+	customizerActions,
+	globalActions,
+	codingRowActions,
+	codingActions,
+	listedApps,
+	appOpeners,
+	defaultApp,
+	userDefaultApp,
+	onSetDefaultApp,
+	onNavigate,
+}: SharedRowMenuProps & { readonly parts: MenuParts }) {
+	const { t } = useMessages(messages);
+	const text = useMessageText();
+	const links = useLinks();
+	const customItems = useResolvedRowActions({
+		rowContext,
+		codingRailRow,
+		customizerActions,
+		globalActions,
+		codingRowActions,
+		codingActions,
+	});
 
 	const openInApp = (app: RegisteredApp) => {
 		onNavigate?.();
@@ -682,7 +784,7 @@ function RowMenuContent({
 		links.open({ kind: "workspace", workspace: rowContext.workspace }, { kind: "app", app: app.id });
 	};
 
-	const { Item, Separator, Group, GroupLabel } = parts;
+	const { Item, Separator } = parts;
 
 	return (
 		<>
@@ -692,17 +794,13 @@ function RowMenuContent({
 						const Icon = item.icon;
 						return (
 							<Item
+								icon={Icon ? <Icon /> : undefined}
 								key={item.id}
 								onClick={() => {
 									void item.run();
 								}}
 							>
-								<span className="anw-rail-menu-item">
-									<span aria-hidden className="anw-rail-menu-icon">
-										{Icon ? <Icon /> : null}
-									</span>
-									<span>{item.title}</span>
-								</span>
+								{item.title}
 							</Item>
 						);
 					})}
@@ -711,65 +809,226 @@ function RowMenuContent({
 			) : null}
 			{listedApps.length > 0 ? (
 				<>
-					<Group>
-						{listedApps.map((app) => {
-							const Icon = app.icon;
-							const title = text(app.title);
-							const isDefault = app.id === defaultApp;
-							return (
-								<Item key={`open:${app.id}`} onClick={() => openInApp(app)}>
-									<span className="anw-rail-menu-item">
-										<span className="anw-rail-menu-icon">
-											<Icon />
-										</span>
-										<span>{t("openIn", title)}</span>
-										{isDefault ? <span className="anw-rail-menu-badge">{t("defaultBadge")}</span> : null}
-									</span>
-								</Item>
-							);
-						})}
-					</Group>
-					<Separator />
-					<Group>
-						<GroupLabel className="anw-rail-menu-label">{t("defaultAppHeading")}</GroupLabel>
-						{listedApps.map((app) => {
-							const title = text(app.title);
-							const selected = userDefaultApp === app.id;
-							return (
-								<Item key={`default:${app.id}`} onClick={() => onSetDefaultApp(app.id)}>
-									<span className="anw-rail-menu-item">
-										<span className="anw-rail-menu-icon">{selected ? <CheckIcon /> : null}</span>
-										<span>{t("alwaysOpenIn", title)}</span>
-									</span>
-								</Item>
-							);
-						})}
-						{userDefaultApp !== undefined ? (
-							<Item key="default:reset" onClick={() => onSetDefaultApp(null)}>
-								<span className="anw-rail-menu-item">
-									<span className="anw-rail-menu-icon" />
-									<span>{t("resetDefaultApp")}</span>
-								</span>
-							</Item>
-						) : null}
-					</Group>
+					<BaseContextMenu.SubmenuRoot>
+						<BaseContextMenu.SubmenuTrigger className="anw-rail-submenu-trigger">
+							<span aria-hidden className="anw-rail-submenu-icon">
+								<OpenInNewIcon />
+							</span>
+							<span className="anw-rail-submenu-label">{t("openInMenu")}</span>
+							<span aria-hidden className="anw-rail-submenu-chevron">
+								<ChevronRightIcon />
+							</span>
+						</BaseContextMenu.SubmenuTrigger>
+						<ElanorMenu.Portal>
+							<ElanorMenu.Positioner align="start" alignOffset={-4} side="right" sideOffset={2}>
+								<ElanorMenu.Popup className="anw-rail-menu anw-rail-submenu">
+									{listedApps.map((app) => {
+										const Icon = app.icon;
+										const title = text(app.title);
+										const isDefault = app.id === defaultApp;
+										return (
+											<ElanorMenu.Item icon={<Icon />} key={`open:${app.id}`} onClick={() => openInApp(app)}>
+												<span className="anw-rail-menu-row-text">
+													<span className="anw-rail-menu-row-title">{title}</span>
+													{isDefault ? (
+														<span className="anw-rail-menu-badge">{t("defaultBadge")}</span>
+													) : null}
+												</span>
+											</ElanorMenu.Item>
+										);
+									})}
+								</ElanorMenu.Popup>
+							</ElanorMenu.Positioner>
+						</ElanorMenu.Portal>
+					</BaseContextMenu.SubmenuRoot>
+					<BaseContextMenu.SubmenuRoot>
+						<BaseContextMenu.SubmenuTrigger className="anw-rail-submenu-trigger">
+							<span aria-hidden className="anw-rail-submenu-icon">
+								<AppsIcon />
+							</span>
+							<span className="anw-rail-submenu-label">{t("defaultAppHeading")}</span>
+							<span aria-hidden className="anw-rail-submenu-chevron">
+								<ChevronRightIcon />
+							</span>
+						</BaseContextMenu.SubmenuTrigger>
+						<ElanorMenu.Portal>
+							<ElanorMenu.Positioner align="start" alignOffset={-4} side="right" sideOffset={2}>
+								<ElanorMenu.Popup className="anw-rail-menu anw-rail-submenu">
+									<ElanorMenu.Item
+										endAdornment={userDefaultApp === undefined ? <CheckIcon /> : undefined}
+										icon={<AutoAwesomeIcon />}
+										key="default:auto"
+										onClick={() => onSetDefaultApp(null)}
+									>
+										{t("automaticDefault")}
+									</ElanorMenu.Item>
+									<ElanorMenu.Separator />
+									{listedApps.map((app) => {
+										const Icon = app.icon;
+										const title = text(app.title);
+										const selected = userDefaultApp === app.id;
+										return (
+											<ElanorMenu.Item
+												endAdornment={selected ? <CheckIcon /> : undefined}
+												icon={<Icon />}
+												key={`default:${app.id}`}
+												onClick={() => onSetDefaultApp(app.id)}
+											>
+												{title}
+											</ElanorMenu.Item>
+										);
+									})}
+								</ElanorMenu.Popup>
+							</ElanorMenu.Positioner>
+						</ElanorMenu.Portal>
+					</BaseContextMenu.SubmenuRoot>
 					<Separator />
 				</>
 			) : null}
 			<Item
+				icon={<SettingsIcon />}
 				key="anw.rail.settings"
 				onClick={() => {
 					onNavigate?.();
 					links.open({ kind: "workspace", workspace: rowContext.workspace }, SETTINGS_FACE);
 				}}
 			>
-				<span className="anw-rail-menu-item">
-					<span className="anw-rail-menu-icon">
-						<SettingsIcon />
-					</span>
-					<span>{t("settings")}</span>
-				</span>
+				{t("settings")}
 			</Item>
 		</>
+	);
+}
+
+function RowMenuSheet({
+	Icon,
+	line,
+	onClose,
+	rowContext,
+	codingRailRow,
+	customizerActions,
+	globalActions,
+	codingRowActions,
+	codingActions,
+	listedApps,
+	appOpeners,
+	defaultApp,
+	userDefaultApp,
+	onSetDefaultApp,
+	onNavigate,
+}: SharedRowMenuProps & {
+	readonly Icon: ComponentType;
+	readonly line: string | null;
+	readonly onClose: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const text = useMessageText();
+	const links = useLinks();
+	const customItems = useResolvedRowActions({
+		rowContext,
+		codingRailRow,
+		customizerActions,
+		globalActions,
+		codingRowActions,
+		codingActions,
+	});
+
+	const openInApp = (app: RegisteredApp, close: () => void) => {
+		close();
+		onNavigate?.();
+		const opener = appOpeners?.get(app.id);
+		if (opener?.open) {
+			opener.open(rowContext, links);
+			return;
+		}
+		links.open({ kind: "workspace", workspace: rowContext.workspace }, { kind: "app", app: app.id });
+	};
+
+	return (
+		<RowSheet Icon={Icon} line={line} onClose={onClose} title={rowContext.name}>
+			{({ close }) => (
+				<>
+					{customItems.length > 0 ? (
+						<RowList>
+							{customItems.map((item) => (
+								<ActionRow
+									Icon={item.icon}
+									key={item.id}
+									label={item.title}
+									onChoose={() => {
+										close();
+										void item.run();
+									}}
+									plain
+								/>
+							))}
+						</RowList>
+					) : null}
+					{listedApps.length > 0 ? (
+						<>
+							<section className="anw-rail-sheet-section">
+								<RowHeading>{t("openInMenu")}</RowHeading>
+								<RowList>
+									{listedApps.map((app) => {
+										const isDefault = app.id === defaultApp;
+										return (
+											<ChoiceRow
+												end={
+													isDefault ? (
+														<span className="anw-rail-menu-badge">{t("defaultBadge")}</span>
+													) : undefined
+												}
+												Icon={app.icon}
+												key={`sheet-open:${app.id}`}
+												name={text(app.title)}
+												onChoose={() => openInApp(app, close)}
+											/>
+										);
+									})}
+								</RowList>
+							</section>
+							<section className="anw-rail-sheet-section">
+								<RowHeading>{t("defaultAppHeading")}</RowHeading>
+								<RowList>
+									<ChoiceRow
+										current={userDefaultApp === undefined}
+										Icon={AutoAwesomeIcon}
+										key="sheet-default:auto"
+										name={t("automaticDefault")}
+										onChoose={() => {
+											onSetDefaultApp(null);
+											close();
+										}}
+									/>
+									{listedApps.map((app) => (
+										<ChoiceRow
+											current={userDefaultApp === app.id}
+											Icon={app.icon}
+											key={`sheet-default:${app.id}`}
+											name={text(app.title)}
+											onChoose={() => {
+												onSetDefaultApp(app.id);
+												close();
+											}}
+										/>
+									))}
+								</RowList>
+							</section>
+						</>
+					) : null}
+					<RowList>
+						<ActionRow
+							Icon={SettingsIcon}
+							label={t("settings")}
+							onChoose={() => {
+								close();
+								onNavigate?.();
+								links.open({ kind: "workspace", workspace: rowContext.workspace }, SETTINGS_FACE);
+							}}
+							plain
+						/>
+					</RowList>
+				</>
+			)}
+		</RowSheet>
 	);
 }

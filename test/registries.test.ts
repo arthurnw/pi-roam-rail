@@ -11,6 +11,7 @@ import type {
 import {
 	clampDesktopWidth,
 	filterVisibleChildren,
+	filterWorkspaceApps,
 	formatDesktopOffset,
 	isActiveInHiddenChild,
 	MAX_DESKTOP_WIDTH,
@@ -236,5 +237,45 @@ describe("anw.rail registries", () => {
 		assert.equal(isActiveInHiddenChild(hidden, thread, [root, coord, thread]), false);
 		assert.equal(isActiveInHiddenChild(hidden, coord, [root, coord]), false);
 		assert.equal(isActiveInHiddenChild(undefined, own, [root, coord, own]), false);
+	});
+
+	it("filters out non-workspace apps (e.g. Home, Spend) while respecting explicit RailAppOpeners", () => {
+		const coding = "pi.coding.app" as ViewId;
+		const desk = "anw.desk.app" as ViewId;
+		const coord = "anw.coordinators.app" as ViewId;
+		const spend = "anw.spend.app" as ViewId;
+		const home = "pi.home.app" as ViewId;
+		const hidden = "pi.onboarding.app" as ViewId;
+		const custom = "acme.custom.app" as ViewId;
+
+		const apps = [
+			{ id: coding, listed: true, route: {} },
+			{ id: desk, listed: true, route: {} },
+			{ id: coord, listed: true, route: {} },
+			{ id: spend, listed: true, route: undefined },
+			{ id: home, listed: true, route: undefined },
+			{ id: hidden, listed: false, route: {} },
+			{ id: custom, listed: true, route: undefined },
+		];
+
+		// Without openers, only listed apps with a workspace route are kept.
+		assert.deepEqual(
+			filterWorkspaceApps(apps, undefined, { kind: "session" }).map((a) => a.id),
+			[coding, desk, coord],
+		);
+
+		// Explicit openers can opt a routeless app in or hide a routed app per-row.
+		const openers = new Map<ViewId, { readonly canOpen?: (row: { kind: string }) => boolean }>([
+			[custom, {}],
+			[desk, { canOpen: (row) => row.kind === "desk" }],
+		]);
+		assert.deepEqual(
+			filterWorkspaceApps(apps, openers, { kind: "session" }).map((a) => a.id),
+			[coding, coord, custom],
+		);
+		assert.deepEqual(
+			filterWorkspaceApps(apps, openers, { kind: "desk" }).map((a) => a.id),
+			[coding, desk, coord, custom],
+		);
 	});
 });
