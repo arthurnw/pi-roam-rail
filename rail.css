@@ -1,0 +1,440 @@
+/* Unified, extensible side rail and mobile swipe drawer styles (`anw.rail`).
+ * Uses Elanor semantic tokens so it blends cleanly with both default and custom themes (e.g. svx.look). */
+
+/* Shift pi.chrome's <main> cleanly beside the fixed desktop sidebar on non-Coding apps. */
+html[data-anw-rail-desktop] [data-frame] > main {
+	margin-inline-start: var(--anw-rail-desktop-offset, 0px);
+}
+
+/* Allow horizontal swipe-to-open on mobile main area without fighting vertical scroll or back overscroll. */
+main[data-anw-rail-mobile-swipe] {
+	touch-action: pan-y pinch-zoom;
+}
+
+:root:has(main[data-anw-rail-mobile-swipe]) {
+	overscroll-behavior-x: none;
+}
+
+/* Fixed desktop sidebar shell for non-Coding apps. */
+.anw-rail-desktop-shell {
+	position: fixed;
+	inset-inline-start: 0;
+	inset-block-start: var(--anw-rail-top, 0px);
+	inset-block-end: 0;
+	z-index: 20;
+	display: flex;
+	align-items: stretch;
+	inline-size: var(--anw-rail-width, 18rem);
+	background: var(--semantic-color-background-canvas);
+}
+
+.anw-rail-desktop-sidebar {
+	--rail-inset: var(--semantic-dimension-space-padding-medium);
+	--rail-row-end: var(--semantic-dimension-space-control-padding-inline-small);
+	--rail-row-start: calc(var(--rail-row-end) + var(--semantic-dimension-space-padding-small));
+
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 0;
+	inline-size: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-large);
+	padding-inline: 0;
+	border-inline-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+
+.anw-rail-desktop-sidebar[data-collapsed] {
+	padding-block-start: var(--semantic-dimension-space-gap-small);
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+.anw-rail-desktop-content {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.anw-rail-desktop-sidebar[data-collapsed] .anw-rail-desktop-content {
+	content-visibility: hidden;
+}
+
+.anw-rail-compact-top {
+	flex: none;
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
+}
+
+.anw-rail-splitter {
+	position: relative;
+	margin-inline-start: calc(-1 * var(--semantic-dimension-border-width-small));
+	flex: none;
+	inline-size: var(--semantic-dimension-border-width-small);
+	background: transparent;
+	cursor: col-resize;
+	outline: none;
+	touch-action: none;
+	z-index: 1;
+}
+
+.anw-rail-splitter::before {
+	position: absolute;
+	inset-block: 0;
+	inset-inline: calc(-1 * var(--semantic-dimension-space-padding-x-small));
+	content: "";
+}
+
+.anw-rail-splitter:hover {
+	background: var(--semantic-color-border-primary);
+}
+
+.anw-rail-splitter:focus-visible {
+	background: var(--semantic-color-focus-ring);
+}
+
+/* Hide the things-layer switch outside Coding where there is no things layer. */
+.anw-rail-desktop-sidebar [data-coding-things-switch],
+.anw-rail-drawer [data-coding-things-switch] {
+	display: none;
+}
+
+.anw-rail-desktop-sidebar [data-coding-rail-foot] {
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+}
+
+.anw-rail-desktop-sidebar:not([data-collapsed]) [data-coding-rail-collapse] {
+	margin-inline-start: calc(var(--semantic-dimension-space-gap-medium) - var(--semantic-dimension-space-gap-small));
+	margin-inline-end: auto;
+}
+
+/* Mobile drawer shell: matches pi.coding's drawer dimensions, safe-area insets, and keepMounted hiding. */
+.anw-rail-drawer {
+	--rail-inset: var(--semantic-dimension-space-padding-medium);
+	--rail-row-end: var(--semantic-dimension-space-control-padding-inline-small);
+	--rail-row-start: var(--rail-row-end);
+
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	padding-inline: 0;
+	padding-block-start: max(
+		var(--semantic-dimension-space-padding-medium),
+		var(--safe-area-inset-top, 0px),
+		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))
+	);
+	inline-size: min(20rem, 85vw);
+	block-size: 100dvh;
+	border-radius: 0;
+}
+
+.anw-rail-below-bar {
+	inset-block-start: var(--safe-area-inset-top);
+	min-block-size: 0;
+}
+
+.anw-rail-below-bar .anw-rail-drawer {
+	block-size: 100%;
+	padding-block-start: var(--semantic-dimension-space-padding-small);
+	padding-left: var(--safe-area-inset-left, 0px);
+	padding-block-end: max(var(--semantic-dimension-space-padding-medium), var(--safe-area-inset-bottom, 0px));
+}
+
+.anw-rail-drawer[hidden] {
+	display: none;
+}
+
+.anw-rail-drawer [data-coding-rail-foot] {
+	flex-wrap: wrap;
+	padding-inline-end: calc(var(--rail-inset) + var(--semantic-dimension-space-gap-small));
+}
+
+.anw-rail-drawer [data-coding-pi-mark] {
+	margin-inline-end: auto;
+}
+
+.anw-rail-sr-only {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.anw-rail-open-btn {
+	min-inline-size: var(--semantic-dimension-size-x-large);
+	min-block-size: var(--semantic-dimension-size-x-large);
+}
+
+/* Shared rail nav & body (used inside Coding, global desktop sidebar, and global mobile drawer). */
+.anw-rail-nav {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.anw-rail-body {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.anw-rail-header {
+	flex: none;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	padding-block: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
+}
+
+.anw-rail-in-coding .anw-rail-header {
+	padding-inline: var(--semantic-dimension-space-padding-small);
+}
+
+.anw-rail-scroll {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+}
+
+.anw-rail-in-coding .anw-rail-scroll {
+	overflow-y: visible;
+	padding-inline: var(--semantic-dimension-space-padding-xx-small);
+}
+
+/* Segmented mode toggle + trailing "+" button. */
+.anw-rail-toggle-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.anw-rail-segmented {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.anw-rail-segment {
+	border: 0;
+	margin: 0;
+	cursor: pointer;
+	padding: 4px 10px;
+	border-radius: calc(var(--semantic-dimension-radius-medium) - 2px);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 500;
+	line-height: 1.25;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
+}
+
+.anw-rail-segment[aria-selected="true"] {
+	background: var(--semantic-color-background-surface-primary);
+	color: var(--semantic-color-text-primary);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+
+.anw-rail-segment:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.anw-rail-new-icon {
+	margin-inline-start: auto;
+}
+
+.anw-rail-new-btn {
+	inline-size: 100%;
+	justify-content: flex-start;
+}
+
+/* Unified workspace/project/session tree.
+ * Carets sit snugly to the right of foldable place names; nested rows align flush with siblings. */
+.anw-rail-tree {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.anw-rail-row {
+	display: flex;
+	align-items: center;
+	gap: 0.125rem;
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-small) + var(--rail-depth, 0) * 1.125rem);
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
+	border-radius: var(--semantic-dimension-radius-small);
+	min-block-size: 2rem;
+}
+
+@media (width < 48rem) {
+	.anw-rail-row {
+		min-block-size: 2.25rem;
+	}
+}
+
+.anw-rail-row:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.anw-rail-row[data-active="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.anw-rail-link {
+	flex: 1;
+	min-inline-size: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+}
+
+@media (width < 48rem) {
+	.anw-rail-link {
+		font: var(--semantic-typography-ui-primary);
+		padding-block: var(--semantic-dimension-space-padding-x-small);
+	}
+}
+
+.anw-rail-row[data-foldable="true"] .anw-rail-link {
+	flex: 0 1 auto;
+}
+
+.anw-rail-row[data-active="true"] .anw-rail-link {
+	font-weight: 600;
+}
+
+.anw-rail-link:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.anw-rail-fold {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-icon-secondary);
+	cursor: pointer;
+}
+
+@media (width < 48rem) {
+	.anw-rail-fold {
+		inline-size: 1.75rem;
+		block-size: 1.75rem;
+	}
+}
+
+.anw-rail-fold svg {
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
+	transition: transform 120ms ease;
+}
+
+.anw-rail-fold[aria-expanded="false"] svg {
+	transform: rotate(-90deg);
+}
+
+.anw-rail-icon {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.anw-rail-icon > svg {
+	inline-size: var(--semantic-dimension-size-icon-small);
+	block-size: var(--semantic-dimension-size-icon-small);
+}
+
+.anw-rail-name {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.anw-rail-end {
+	flex: none;
+	margin-inline-start: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.125rem;
+	color: var(--semantic-color-text-secondary);
+}
+
+.anw-rail-working {
+	display: inline-flex;
+	align-items: center;
+}
+
+.anw-rail-more {
+	opacity: 0;
+	transition: opacity 100ms ease;
+}
+
+.anw-rail-row:hover .anw-rail-more,
+.anw-rail-row:focus-within .anw-rail-more,
+.anw-rail-more[aria-expanded="true"] {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.anw-rail-more {
+		opacity: 0.7;
+	}
+}
+
+.anw-rail-menu-item {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.anw-rail-menu-icon {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1rem;
+	block-size: 1rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.anw-rail-menu-icon > svg {
+	inline-size: var(--semantic-dimension-size-icon-small);
+	block-size: var(--semantic-dimension-size-icon-small);
+}
+
+.anw-rail-quiet {
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-small) + var(--rail-depth, 0) * 1.125rem);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

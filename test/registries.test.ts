@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ComposeContext, KindName } from "@earendil-works/pi-roam/v1";
+import type { RailAppOverride, RailModeEntry, RailRowAction, RailRowCustomizer } from "../contract.web.ts";
+import { clampDesktopWidth, MAX_DESKTOP_WIDTH, MIN_DESKTOP_WIDTH } from "../rail-state.ts";
+import { composeAppOverrides, composeModes, composeRowActions, composeRowCustomizers } from "../registries.ts";
+
+function makeCtx(): { ctx: ComposeContext; reports: string[] } {
+	const reports: string[] = [];
+	return {
+		reports,
+		ctx: {
+			report: (entry) => reports.push(entry.message),
+		} as ComposeContext,
+	};
+}
+
+const dummyComponent = () => null;
+const dummyMsg = { key: "test" } as unknown as RailModeEntry["label"];
+
+describe("anw.rail registries", () => {
+	it("orders modes by order and deduplicates by id", () => {
+		const { ctx, reports } = makeCtx();
+		const m1: RailModeEntry = { id: "b", label: dummyMsg, order: 20, component: dummyComponent };
+		const m2: RailModeEntry = { id: "a", label: dummyMsg, order: 10, component: dummyComponent };
+		const mDup: RailModeEntry = { id: "a", label: dummyMsg, order: 5, component: dummyComponent };
+
+		const result = composeModes(
+			[
+				{ plugin: "p1", version: 1, value: [m1, m2] },
+				{ plugin: "p2", version: 1, value: [mDup] },
+			],
+			ctx,
+		);
+
+		assert.deepEqual(
+			result.map((m) => m.id),
+			["a", "b"],
+		);
+		assert.equal(reports.length, 1);
+	});
+
+	it("maps row customizers by kind and reports duplicates", () => {
+		const { ctx, reports } = makeCtx();
+		const c1: RailRowCustomizer = { kind: "pi.coding.project" as KindName, autoExpandActive: true };
+		const c2: RailRowCustomizer = { kind: "anw.coordinators.workspace" as KindName, autoExpandActive: false };
+		const cDup: RailRowCustomizer = { kind: "pi.coding.project" as KindName, autoExpandActive: false };
+
+		const result = composeRowCustomizers(
+			[
+				{ plugin: "p1", version: 1, value: [c1, c2] },
+				{ plugin: "p2", version: 1, value: [cDup] },
+			],
+			ctx,
+		);
+
+		assert.equal(result.get("pi.coding.project" as KindName)?.autoExpandActive, true);
+		assert.equal(result.get("anw.coordinators.workspace" as KindName)?.autoExpandActive, false);
+		assert.equal(reports.length, 1);
+	});
+
+	it("orders global row actions by order", () => {
+		const { ctx } = makeCtx();
+		const a1: RailRowAction = { id: "late", title: dummyMsg, order: 80, run: async () => {} };
+		const a2: RailRowAction = { id: "early", title: dummyMsg, order: 20, run: async () => {} };
+		const result = composeRowActions([{ plugin: "p1", version: 1, value: [a1, a2] }], ctx);
+		assert.deepEqual(
+			result.map((a) => a.id),
+			["early", "late"],
+		);
+	});
+
+	it("maps app overrides by app id", () => {
+		const { ctx, reports } = makeCtx();
+		const o1: RailAppOverride = { app: "acme.app", mode: "opt-out" };
+		const oDup: RailAppOverride = { app: "acme.app", mode: "custom", component: dummyComponent };
+		const result = composeAppOverrides(
+			[
+				{ plugin: "p1", version: 1, value: [o1] },
+				{ plugin: "p2", version: 1, value: [oDup] },
+			],
+			ctx,
+		);
+		assert.equal(result.get("acme.app")?.mode, "opt-out");
+		assert.equal(reports.length, 1);
+	});
+
+	it("clamps desktop sidebar width within bounds", () => {
+		assert.equal(clampDesktopWidth(50), MIN_DESKTOP_WIDTH);
+		assert.equal(clampDesktopWidth(999), MAX_DESKTOP_WIDTH);
+		assert.equal(clampDesktopWidth(300.6), 301);
+	});
+});

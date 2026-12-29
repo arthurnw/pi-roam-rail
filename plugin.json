@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "anw.rail",
+	"version": "0.1.0",
+	"title": "Unified Rail",
+	"description": "Unified, extensible side rail and mobile swipe drawer across every Pi Roam app (including Coding).",
+	"icon": "dock_to_right",
+	"requires": ["pi.coding", "pi.sessions", "pi.transcript"]
+}

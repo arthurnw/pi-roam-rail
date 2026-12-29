@@ -1,0 +1,114 @@
+// Public web contract for `anw.rail` (`anw-rail/contract.web`): typed registries for extending
+// the unified side rail / mobile drawer without duplicating rail code.
+
+import type { Context, KindName, MessageData, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { Links } from "@earendil-works/pi-roam/v1/web";
+import type { ComponentType } from "react";
+import { railPlugin } from "./plugin.ts";
+
+/** Built-in default mode id: the full workspace/project/session tree. */
+export const ALL_RAIL_MODE_ID = "all";
+
+/** Props passed to a registered rail mode view or custom app sidebar view. */
+export type RailModeProps = {
+	readonly activePath: readonly WorkspaceId[];
+	readonly activeWorkspace: WorkspaceId | undefined;
+	/** Called when a user clicks an item to navigate (closes mobile drawer). */
+	readonly onNavigate?: () => void;
+};
+
+/** A top-level mode shown in the rail's segmented mode switcher (e.g. Coordinators | All). */
+export type RailModeEntry = {
+	/** Unique mode id (e.g. "anw.coordinators.coordinators"). */
+	readonly id: string;
+	/** Label shown in the segmented mode switcher. */
+	readonly label: MessageData;
+	/** Sort order in the switcher (lower = left; built-in "All" is 100). */
+	readonly order: number;
+	/** Optional app ids where this mode is the default until the user explicitly chooses one. */
+	readonly defaultForApps?: readonly string[];
+	/** Component rendered in the rail body when this mode is active. */
+	readonly component: ComponentType<RailModeProps>;
+	/** Optional "+ New" action when this mode is active. */
+	readonly onNew?: {
+		readonly label: MessageData;
+		/** Workspace kind to pre-select in AddThing at Pi, or custom callback. */
+		readonly workspaceKind?: KindName;
+		readonly run?: () => void;
+	};
+};
+
+/** Registered top-level rail modes, sorted by `order`. */
+export const RailModes = railPlugin.registry<readonly RailModeEntry[], readonly RailModeEntry[]>("modes", {
+	version: 1,
+});
+
+/** Context passed to row customizers and row actions in the unified workspace tree. */
+export type RailRowContext = {
+	readonly workspace: WorkspaceId;
+	readonly workspaceKind: KindName;
+	readonly name: string;
+	readonly path: readonly WorkspaceId[];
+	readonly depth: number;
+	readonly open: boolean;
+	readonly active: boolean;
+};
+
+/** Menu item shown in a workspace row's overflow menu. */
+export type RailRowAction = {
+	readonly id: string;
+	readonly title: MessageData;
+	readonly icon?: ComponentType;
+	readonly order: number;
+	/** Optional predicate; omitted means every row of the registered kind (or all rows for global actions). */
+	readonly appliesTo?: (row: RailRowContext) => boolean;
+	readonly run: (row: RailRowContext, ctx: Context, links: Pick<Links, "open">) => Promise<void>;
+};
+
+/** Per-workspace-kind customization for rows in the unified workspace tree. */
+export type RailRowCustomizer = {
+	/** Workspace kind this customizer applies to (e.g. Project.name, CoordinatedWorkspace.name). */
+	readonly kind: KindName;
+	/** Custom leading icon or avatar component. */
+	readonly icon?: ComponentType<{ readonly row: RailRowContext }>;
+	/** Optional trailing status mark or metadata component. */
+	readonly end?: ComponentType<{ readonly row: RailRowContext }>;
+	/** Target app id to open rows of this kind in (defaults to CodingApp). */
+	readonly app?: ViewId;
+	/**
+	 * Whether untouched rows of this kind auto-expand when they contain the active workspace.
+	 * Defaults to `true` (Projects expand to reveal the active session); set `false` for kinds
+	 * like Coordinators that should stay collapsed until explicitly opened.
+	 */
+	readonly autoExpandActive?: boolean;
+	/** Optional CSS class added to the row container for styling. */
+	readonly rowClass?: string;
+	/** Extra row menu actions for this workspace kind. */
+	readonly actions?: readonly RailRowAction[];
+};
+
+/** Registered per-kind row customizers, keyed by workspace kind. */
+export const RailRowCustomizers = railPlugin.registry<
+	readonly RailRowCustomizer[],
+	ReadonlyMap<KindName, RailRowCustomizer>
+>("row-customizers", { version: 1 });
+
+/** Global row actions applying across workspace kinds (filtered by `appliesTo`). */
+export const RailRowActions = railPlugin.registry<readonly RailRowAction[], readonly RailRowAction[]>("row-actions", {
+	version: 1,
+});
+
+/** Per-app override: opt out of the global rail or supply a custom sidebar/drawer view. */
+export type RailAppOverride = {
+	/** App id (e.g. "acme.my-app"). */
+	readonly app: string;
+	readonly mode: "opt-out" | "custom";
+	/** Required when `mode === "custom"`. */
+	readonly component?: ComponentType<RailModeProps>;
+};
+
+/** Registered app-level rail overrides, keyed by app id. */
+export const RailAppOverrides = railPlugin.registry<readonly RailAppOverride[], ReadonlyMap<string, RailAppOverride>>(
+	"app-overrides",
+	{ version: 1 },
+);
