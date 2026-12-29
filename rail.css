@@ -29,6 +29,45 @@ html[data-anw-rail-desktop] [data-frame] > main {
 	margin-inline-start: var(--anw-rail-desktop-offset, 0px);
 }
 
+/* On desktop non-Coding apps with the global rail active:
+ * - Shift the desktop title bar beside the full-height sidebar and slim it to match Coding's title row.
+ * - Hide the redundant top-left Pi icon (the rail footer already links Home via PiMark).
+ * - Collapse the bar completely in browsers when nothing else is shown in it (e.g. with svx.look, which
+ *   renders the account link in the rail footer), while automatically restoring the slim bar whenever an
+ *   account button, Plugins chip, connection status, TitleBarItem, or TitleBarTitle is present. */
+html[data-anw-rail-desktop] [data-frame] > header[data-top-bar="desktop"] {
+	margin-inline-start: var(--anw-rail-desktop-offset, 0px);
+	inline-size: auto;
+	block-size: var(--titlebar-area-height, var(--semantic-dimension-size-large));
+	min-block-size: var(--titlebar-area-height, var(--semantic-dimension-size-large));
+	padding-left: max(
+		var(--bar-padding, var(--semantic-dimension-space-padding-x-large)),
+		calc(var(--titlebar-area-x, 0px) - var(--anw-rail-desktop-offset, 0px))
+	);
+}
+
+html[data-anw-rail-desktop] [data-frame] > header[data-top-bar="desktop"] [data-title-bar-home] {
+	display: none;
+}
+
+html[data-anw-rail-desktop]
+	[data-frame]
+	> header[data-top-bar="desktop"]:not([data-framed-bar]):not(
+		:has(
+				[data-title-bar-slot="items"] > :first-child > :not(:empty),
+				[data-title-bar-slot="items"] > :not(:first-child, [hidden]),
+				[data-title-bar-slot="title"]:not(:empty),
+				[data-title-bar-slot="end"] > :not(:empty)
+			)
+	) {
+	block-size: 0;
+	min-block-size: 0;
+	padding-block: 0;
+	border-block-end: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
 /* Allow horizontal swipe-to-open on mobile main area without fighting vertical scroll or back overscroll. */
 main[data-anw-rail-mobile-swipe] {
 	touch-action: pan-y pinch-zoom;
@@ -38,11 +77,11 @@ main[data-anw-rail-mobile-swipe] {
 	overscroll-behavior-x: none;
 }
 
-/* Fixed desktop sidebar shell for non-Coding apps. */
+/* Fixed full-height desktop sidebar shell for non-Coding apps, matching pi.coding's sidebar vertically. */
 .anw-rail-desktop-shell {
 	position: fixed;
 	inset-inline-start: 0;
-	inset-block-start: var(--anw-rail-top, 0px);
+	inset-block-start: var(--titlebar-area-y, 0px);
 	inset-block-end: 0;
 	z-index: 20;
 	display: flex;
@@ -63,24 +102,33 @@ main[data-anw-rail-mobile-swipe] {
 	display: flex;
 	flex-direction: column;
 	gap: 0;
-	padding-block: var(--semantic-dimension-space-padding-small) 0;
+	padding-block: calc(var(--titlebar-area-height, 0px) + var(--semantic-dimension-space-padding-small))
+		var(--semantic-dimension-space-padding-x-large);
 	padding-inline: 0;
 	border-inline-end: var(--semantic-dimension-border-width-small) solid var(--anw-rail-hairline);
 	background: var(--anw-rail-surface);
 }
 
+/* Match svx.look's zero bottom padding when its expanded rail footer (with account row) is active. */
+.anw-rail-desktop-sidebar:not([data-collapsed]):has([data-coding-rail-foot] [data-account]) {
+	padding-block-end: 0;
+}
+
 .anw-rail-desktop-sidebar[data-collapsed] {
-	padding-block: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-padding-medium);
+	padding-block: calc(var(--titlebar-area-height, 0px) + var(--semantic-dimension-space-gap-small))
+		var(--semantic-dimension-space-padding-x-large);
 	overflow-y: auto;
 	scrollbar-width: none;
 }
 
 .anw-rail-desktop-content {
+	--host-gap: calc(0 * var(--titlebar-area-height));
 	display: flex;
 	flex: 1;
 	flex-direction: column;
 	min-block-size: 0;
 	min-inline-size: 0;
+	padding-block-start: var(--host-gap, var(--semantic-dimension-space-padding-x-small));
 }
 
 .anw-rail-desktop-sidebar[data-collapsed] .anw-rail-desktop-content {
@@ -128,6 +176,10 @@ main[data-anw-rail-mobile-swipe] {
 .anw-rail-desktop-sidebar [data-coding-rail-foot] {
 	padding-inline: var(--semantic-dimension-space-padding-medium);
 	border-block-start-color: var(--anw-rail-hairline-subtle);
+}
+
+.anw-rail-desktop-sidebar [data-coding-rail-foot]:not(:has([data-account])) {
+	padding-block-start: var(--semantic-dimension-space-padding-x-large);
 }
 
 .anw-rail-desktop-sidebar:not([data-collapsed]) [data-coding-rail-collapse] {

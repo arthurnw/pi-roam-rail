@@ -145,7 +145,6 @@ function DesktopRailSidebar({
 	const [collapsed, setCollapsed] = useDesktopCollapsed();
 	const [storedWidth, setStoredWidth] = useDesktopWidth();
 	const [draggedWidth, setDraggedWidth] = useState<number | undefined>(undefined);
-	const [topOffset, setTopOffset] = useState(0);
 	const sidebarRef = useRef<HTMLElement>(null);
 	const sheet = useSheet();
 	const piHold = useWorkspace(PI_WORKSPACE, INFO);
@@ -153,26 +152,6 @@ function DesktopRailSidebar({
 		piHold.kind === "ready" && piHold.held.data.info.present ? piHold.held.data.info.workspace : undefined;
 
 	const currentWidth = collapsed ? COLLAPSED_DESKTOP_WIDTH : (draggedWidth ?? storedWidth);
-
-	// Measure pi.chrome's top title bar so the fixed sidebar sits cleanly below it.
-	useLayoutEffect(() => {
-		const measure = () => {
-			const header = document.querySelector<HTMLElement>("[data-frame] > header");
-			setTopOffset(header ? Math.round(header.getBoundingClientRect().bottom) : 0);
-		};
-		measure();
-		const header = document.querySelector<HTMLElement>("[data-frame] > header");
-		let observer: ResizeObserver | undefined;
-		if (header) {
-			observer = new ResizeObserver(measure);
-			observer.observe(header);
-		}
-		window.addEventListener("resize", measure);
-		return () => {
-			observer?.disconnect();
-			window.removeEventListener("resize", measure);
-		};
-	}, []);
 
 	// Shift pi.chrome's <main> cleanly beside the fixed sidebar.
 	useLayoutEffect(() => {
@@ -230,7 +209,6 @@ function DesktopRailSidebar({
 			data-collapsed={collapsed ? "" : undefined}
 			style={
 				{
-					"--anw-rail-top": `${topOffset}px`,
 					"--anw-rail-width": `${currentWidth}px`,
 				} as CSSProperties
 			}
