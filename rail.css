@@ -5,9 +5,19 @@
  * even when a theme plugin like `svx.look` overrides tokens on `[data-coding-sidebar]` / `[data-coding-rail]`. */
 :root {
 	--anw-rail-canvas: var(--semantic-color-background-canvas);
-	--anw-rail-surface: var(--look-ground, var(--semantic-color-background-surface));
+	/* Match the canvas tone of Pi Roam's <header> and main area so the rail blends cleanly without a dark box or hard L-corner. */
+	--anw-rail-surface: var(--anw-rail-canvas);
 	--anw-rail-hairline: color-mix(in srgb, var(--semantic-color-text-primary) 7%, transparent);
 	--anw-rail-hairline-subtle: color-mix(in srgb, var(--semantic-color-text-primary) 5%, transparent);
+	--anw-rail-segment-active: light-dark(
+		var(--anw-rail-canvas),
+		color-mix(in srgb, var(--semantic-color-text-primary) 13%, var(--anw-rail-canvas))
+	);
+	--anw-rail-segment-border: light-dark(
+		var(--anw-rail-hairline),
+		color-mix(in srgb, var(--semantic-color-text-primary) 10%, transparent)
+	);
+	--anw-rail-segment-shadow: light-dark(0 1px 2px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.28));
 	--anw-rail-icon-secondary: var(--semantic-color-icon-secondary);
 	--anw-rail-text-secondary: var(--semantic-color-text-secondary);
 	--anw-rail-ui-primary: var(--semantic-typography-ui-primary);
@@ -261,11 +271,11 @@ main[data-anw-rail-mobile-swipe] {
 }
 
 .anw-rail-segment[aria-selected="true"] {
-	background: var(--anw-rail-canvas);
+	background: var(--anw-rail-segment-active);
 	color: var(--semantic-color-text-primary);
 	box-shadow:
-		0 1px 2px color-mix(in srgb, var(--semantic-color-text-primary) 10%, transparent),
-		0 0 0 0.5px var(--anw-rail-hairline);
+		var(--anw-rail-segment-shadow),
+		0 0 0 0.5px var(--anw-rail-segment-border);
 }
 
 .anw-rail-segment:focus-visible {
