@@ -1,7 +1,7 @@
 // Persistent client-side state for the unified rail:
 // - Active mode id (shared across Coding and all other apps)
 // - 3-state workspace fold map (`true` = expanded, `false` = collapsed, `undefined` = untouched)
-// - Desktop sidebar collapsed state and resizable width
+// - Desktop sidebar width bounds & CSS offset formatting (persisted via shared `pi.coding` page slots)
 
 import type { OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useCallback, useSyncExternalStore } from "react";
@@ -10,8 +10,6 @@ const MODE_KEY = "anw.rail:mode";
 const LEGACY_MODE_KEY = "anw.coordinators:rail-mode";
 const FOLDS_KEY = "anw.rail:folds";
 const LEGACY_FOLDS_KEY = "anw.coordinators:rail-folds";
-const COLLAPSED_KEY = "anw.rail:desktop-collapsed";
-const WIDTH_KEY = "anw.rail:desktop-width";
 const DEFAULT_APPS_KEY = "anw.rail:default-apps";
 
 export const DEFAULT_DESKTOP_WIDTH = 288;
@@ -143,37 +141,18 @@ export function useWorkspaceFolds() {
 	return { folds, setFold };
 }
 
-const collapsedStore = createStorageStore<boolean>(
-	COLLAPSED_KEY,
-	() => safeGet(COLLAPSED_KEY) === "true",
-	(next) => safeSet(COLLAPSED_KEY, next ? "true" : "false"),
-	false,
-);
-
-export function useDesktopCollapsed(): readonly [boolean, (next: boolean) => void] {
-	const collapsed = useSyncExternalStore(collapsedStore.subscribe, collapsedStore.getSnapshot, () => false);
-	return [collapsed, collapsedStore.set] as const;
-}
-
 export function clampDesktopWidth(width: number): number {
 	return Math.max(MIN_DESKTOP_WIDTH, Math.min(MAX_DESKTOP_WIDTH, Math.round(width)));
 }
 
-const widthStore = createStorageStore<number>(
-	WIDTH_KEY,
-	() => {
-		const raw = safeGet(WIDTH_KEY);
-		if (!raw) return DEFAULT_DESKTOP_WIDTH;
-		const parsed = Number(raw);
-		return Number.isFinite(parsed) ? clampDesktopWidth(parsed) : DEFAULT_DESKTOP_WIDTH;
-	},
-	(next) => safeSet(WIDTH_KEY, String(clampDesktopWidth(next))),
-	DEFAULT_DESKTOP_WIDTH,
-);
-
-export function useDesktopWidth(): readonly [number, (next: number) => void] {
-	const width = useSyncExternalStore(widthStore.subscribe, widthStore.getSnapshot, () => DEFAULT_DESKTOP_WIDTH);
-	return [width, widthStore.set] as const;
+/**
+ * Formats the CSS `margin-inline-start` offset for non-Coding apps so it matches `.anw-rail-desktop-shell`
+ * and `pi.coding`'s `[data-coding-sidebar]` pixel-for-pixel in default, resized, clamped, and collapsed states.
+ */
+export function formatDesktopOffset(collapsed: boolean, width: number | undefined): string {
+	if (collapsed) return "var(--anw-rail-collapsed-width)";
+	const target = width === undefined ? "var(--anw-rail-default-width)" : `${width}px`;
+	return `clamp(var(--anw-rail-min-width), ${target}, var(--anw-rail-max-width))`;
 }
 
 export type WorkspaceDefaultApps = Readonly<Record<string, ViewId>>;

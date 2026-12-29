@@ -3,7 +3,7 @@
 // when an app opts out via `RailAppOverrides`, or on bare/loading screens.
 
 import { Drawer, IconButton, Sidebar, Stack } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { bool, nullable, num, PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import {
 	AddIcon,
@@ -12,10 +12,12 @@ import {
 	homePath,
 	MenuIcon,
 	navigate,
+	plugin,
 	useLinks,
 	useMe,
 	useMessages,
 	useNarrowViewport,
+	usePageSlot,
 	usePageView,
 	useRegistry,
 	useSheet,
@@ -40,9 +42,23 @@ import {
 import { type RailAppOverride, RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { railPlugin } from "./plugin.ts";
-import { COLLAPSED_DESKTOP_WIDTH, clampDesktopWidth, useDesktopCollapsed, useDesktopWidth } from "./rail-state.ts";
+import { clampDesktopWidth, DEFAULT_DESKTOP_WIDTH, formatDesktopOffset, MIN_DESKTOP_WIDTH } from "./rail-state.ts";
 import { UnifiedRail } from "./unified-rail.tsx";
 import { useWaitingCount } from "./waiting-count.ts";
+
+const codingWeb = plugin("pi.coding");
+
+/** Shared with `pi.coding` (`rail-width.ts`): single source of truth for desktop rail width across all apps. */
+const CodingRailWidth = codingWeb.pageSlot<number | null>("rail-width", {
+	initial: null,
+	stored: { version: 1, schema: nullable(num()) },
+});
+
+/** Shared with `pi.coding` (`app-frame.tsx`): single source of truth for desktop rail collapse state across all apps. */
+const CodingSidebarCollapsed = codingWeb.pageSlot("sidebar-collapsed", {
+	initial: false,
+	stored: { version: 1, schema: bool() },
+});
 
 const INFO = ["info"] as const;
 const SETTINGS_FACE = { kind: "settings" } as const;
@@ -142,27 +158,34 @@ function DesktopRailSidebar({
 }) {
 	const { t } = useMessages(messages);
 	const { activePath, activeWorkspace } = useActiveTarget();
-	const [collapsed, setCollapsed] = useDesktopCollapsed();
-	const [storedWidth, setStoredWidth] = useDesktopWidth();
+	const [collapsed, setCollapsed] = usePageSlot(CodingSidebarCollapsed);
+	const [storedWidth, setStoredWidth] = usePageSlot(CodingRailWidth);
 	const [draggedWidth, setDraggedWidth] = useState<number | undefined>(undefined);
+	const [measuredWidth, setMeasuredWidth] = useState(DEFAULT_DESKTOP_WIDTH);
 	const sidebarRef = useRef<HTMLElement>(null);
 	const sheet = useSheet();
 	const piHold = useWorkspace(PI_WORKSPACE, INFO);
 	const piWorkspace =
 		piHold.kind === "ready" && piHold.held.data.info.present ? piHold.held.data.info.workspace : undefined;
 
-	const currentWidth = collapsed ? COLLAPSED_DESKTOP_WIDTH : (draggedWidth ?? storedWidth);
+	const activeWidth = draggedWidth ?? storedWidth ?? undefined;
 
-	// Shift pi.chrome's <main> cleanly beside the fixed sidebar.
+	// Track the laid-out width for the splitter's ARIA value (including default and CSS-clamped widths).
+	useLayoutEffect(() => {
+		const element = sidebarRef.current;
+		if (element !== null) setMeasuredWidth(Math.round(element.getBoundingClientRect().width));
+	});
+
+	// Shift pi.chrome's <main> cleanly beside the fixed sidebar using the exact same CSS clamp as the shell.
 	useLayoutEffect(() => {
 		const root = document.documentElement;
 		root.setAttribute("data-anw-rail-desktop", collapsed ? "collapsed" : "expanded");
-		root.style.setProperty("--anw-rail-desktop-offset", `${currentWidth}px`);
+		root.style.setProperty("--anw-rail-desktop-offset", formatDesktopOffset(collapsed, activeWidth));
 		return () => {
 			root.removeAttribute("data-anw-rail-desktop");
 			root.style.removeProperty("--anw-rail-desktop-offset");
 		};
-	}, [collapsed, currentWidth]);
+	}, [collapsed, activeWidth]);
 
 	const frame = useMemo((): RailFootModel["frame"] => ({ kind: "sidebar", collapsed }), [collapsed]);
 	const footModel = useRailFootModel(frame);
@@ -196,11 +219,12 @@ function DesktopRailSidebar({
 	const onSplitterKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLElement>) => {
 			const step = event.key === "ArrowLeft" ? -KEY_STEP : event.key === "ArrowRight" ? KEY_STEP : undefined;
-			if (step === undefined) return;
+			const element = sidebarRef.current;
+			if (step === undefined || element === null) return;
 			event.preventDefault();
-			setStoredWidth(clampDesktopWidth(storedWidth + step));
+			setStoredWidth(clampDesktopWidth(element.getBoundingClientRect().width + step));
 		},
-		[setStoredWidth, storedWidth],
+		[setStoredWidth],
 	);
 
 	return (
@@ -208,9 +232,9 @@ function DesktopRailSidebar({
 			className="anw-rail-desktop-shell"
 			data-collapsed={collapsed ? "" : undefined}
 			style={
-				{
-					"--anw-rail-width": `${currentWidth}px`,
-				} as CSSProperties
+				collapsed || activeWidth === undefined
+					? undefined
+					: ({ "--anw-rail-width": `${activeWidth}px` } as CSSProperties)
 			}
 		>
 			<Sidebar.Root
@@ -253,8 +277,8 @@ function DesktopRailSidebar({
 				<div
 					aria-label={t("resizeRail")}
 					aria-orientation="vertical"
-					aria-valuemin={200}
-					aria-valuenow={currentWidth}
+					aria-valuemin={MIN_DESKTOP_WIDTH}
+					aria-valuenow={measuredWidth}
 					className="anw-rail-splitter"
 					onKeyDown={onSplitterKeyDown}
 					onPointerDown={onSplitterPointerDown}

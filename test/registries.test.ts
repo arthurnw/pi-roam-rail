@@ -11,6 +11,7 @@ import type {
 import {
 	clampDesktopWidth,
 	filterVisibleChildren,
+	formatDesktopOffset,
 	isActiveInHiddenChild,
 	MAX_DESKTOP_WIDTH,
 	MIN_DESKTOP_WIDTH,
@@ -108,6 +109,18 @@ describe("anw.rail registries", () => {
 		assert.equal(clampDesktopWidth(50), MIN_DESKTOP_WIDTH);
 		assert.equal(clampDesktopWidth(999), MAX_DESKTOP_WIDTH);
 		assert.equal(clampDesktopWidth(300.6), 301);
+	});
+
+	it("formats desktop offset to match CSS width rules in collapsed, default, and resized states", () => {
+		assert.equal(formatDesktopOffset(true, 320), "var(--anw-rail-collapsed-width)");
+		assert.equal(
+			formatDesktopOffset(false, undefined),
+			"clamp(var(--anw-rail-min-width), var(--anw-rail-default-width), var(--anw-rail-max-width))",
+		);
+		assert.equal(
+			formatDesktopOffset(false, 310),
+			"clamp(var(--anw-rail-min-width), 310px, var(--anw-rail-max-width))",
+		);
 	});
 
 	it("maps app openers by app id and reports duplicates", () => {

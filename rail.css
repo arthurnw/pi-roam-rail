@@ -4,6 +4,10 @@
 /* Snapshot root tokens so `anw.rail` inside `pi.coding`'s sidebar stays 100% identical to the global rail
  * even when a theme plugin like `svx.look` overrides tokens on `[data-coding-sidebar]` / `[data-coding-rail]`. */
 :root {
+	--anw-rail-default-width: clamp(18rem, var(--titlebar-area-x, 0px), 22.5rem);
+	--anw-rail-min-width: 200px;
+	--anw-rail-max-width: min(480px, 50vw);
+	--anw-rail-collapsed-width: 52px;
 	--anw-rail-canvas: var(--semantic-color-background-canvas);
 	/* Match the canvas tone of Pi Roam's <header> and main area so the rail blends cleanly without a dark box or hard L-corner. */
 	--anw-rail-surface: var(--anw-rail-canvas);
@@ -77,7 +81,7 @@ main[data-anw-rail-mobile-swipe] {
 	overscroll-behavior-x: none;
 }
 
-/* Fixed full-height desktop sidebar shell for non-Coding apps, matching pi.coding's sidebar vertically. */
+/* Fixed full-height desktop sidebar shell for non-Coding apps, matching pi.coding's sidebar width & height. */
 .anw-rail-desktop-shell {
 	position: fixed;
 	inset-inline-start: 0;
@@ -86,8 +90,16 @@ main[data-anw-rail-mobile-swipe] {
 	z-index: 20;
 	display: flex;
 	align-items: stretch;
-	inline-size: var(--anw-rail-width, 18rem);
+	inline-size: clamp(
+		var(--anw-rail-min-width),
+		var(--anw-rail-width, var(--anw-rail-default-width)),
+		var(--anw-rail-max-width)
+	);
 	background: var(--anw-rail-surface);
+}
+
+.anw-rail-desktop-shell[data-collapsed] {
+	inline-size: var(--anw-rail-collapsed-width);
 }
 
 .anw-rail-desktop-sidebar {
@@ -599,7 +611,14 @@ main[data-anw-rail-mobile-swipe] {
 	}
 
 	& [data-coding-sidebar]:has([data-anw-rail]):not([data-collapsed]) {
+		--rail-width: var(--anw-rail-default-width);
+		min-inline-size: var(--anw-rail-min-width);
+		max-inline-size: var(--anw-rail-max-width);
 		padding-block-start: var(--semantic-dimension-space-padding-small);
+	}
+
+	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] {
+		inline-size: var(--anw-rail-collapsed-width);
 	}
 
 	& [data-coding-sidebar] [data-anw-rail][data-coding-rail] {
