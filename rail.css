@@ -480,6 +480,12 @@ main[data-anw-rail-mobile-swipe] {
 		gap: 0;
 	}
 
+	/* Prevent svx.look's `[data-coding-rail] :has(> [data-coding-row][data-active])` from painting
+	 * list containers (like CoordinatorsRailList or custom mode lists) with a square gray box. */
+	& [data-anw-rail][data-coding-rail] :has(> [data-coding-row][data-active]):not(.anw-rail-row) {
+		background: transparent;
+	}
+
 	& [data-anw-rail] .anw-rail-tree {
 		gap: 1px;
 	}
