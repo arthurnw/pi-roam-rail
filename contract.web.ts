@@ -52,6 +52,12 @@ export type RailRowContext = {
 	readonly depth: number;
 	readonly open: boolean;
 	readonly active: boolean;
+	/** Parent workspace kind when this row is nested beneath another workspace row in the tree. */
+	readonly parentKind?: KindName;
+	/** Parent workspace summary facts from `ChildPresence`, when available. */
+	readonly parentSummary?: Readonly<Record<string, unknown>> | null;
+	/** This workspace's own summary facts from `ChildPresence`, when present. */
+	readonly summary?: Readonly<Record<string, unknown>> | null;
 };
 
 /** Menu item shown in a workspace row's overflow menu. */
@@ -86,6 +92,12 @@ export type RailRowCustomizer = {
 	 * like Coordinators that should stay collapsed until explicitly opened.
 	 */
 	readonly autoExpandActive?: boolean;
+	/**
+	 * Optional function returning direct child workspace IDs to omit from the rail tree beneath
+	 * this row (for example, a Coordinator's internal own session). When the active workspace is
+	 * one of these hidden children, this parent row is highlighted as active instead.
+	 */
+	readonly hiddenChildren?: (row: RailRowContext) => readonly WorkspaceId[];
 	/** Optional CSS class added to the row container for styling. */
 	readonly rowClass?: string;
 	/** Extra row menu actions for this workspace kind. */

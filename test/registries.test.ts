@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ComposeContext, KindName, OpensWith, ViewId } from "@earendil-works/pi-roam/v1";
+import type { ComposeContext, KindName, OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type {
 	RailAppOpener,
 	RailAppOverride,
@@ -8,7 +8,14 @@ import type {
 	RailRowAction,
 	RailRowCustomizer,
 } from "../contract.web.ts";
-import { clampDesktopWidth, MAX_DESKTOP_WIDTH, MIN_DESKTOP_WIDTH, resolveDefaultApp } from "../rail-state.ts";
+import {
+	clampDesktopWidth,
+	filterVisibleChildren,
+	isActiveInHiddenChild,
+	MAX_DESKTOP_WIDTH,
+	MIN_DESKTOP_WIDTH,
+	resolveDefaultApp,
+} from "../rail-state.ts";
 import {
 	composeAppOpeners,
 	composeAppOverrides,
@@ -182,5 +189,39 @@ describe("anw.rail registries", () => {
 			}),
 			coding,
 		);
+	});
+
+	it("filters hidden child rows while preserving visible siblings", () => {
+		const own = "ws-own" as WorkspaceId;
+		const thread1 = "ws-t1" as WorkspaceId;
+		const thread2 = "ws-t2" as WorkspaceId;
+		const rows = [{ workspace: own }, { workspace: thread1 }, { workspace: thread2 }];
+
+		assert.deepEqual(
+			filterVisibleChildren(rows, new Set([own])).map((r) => r.workspace),
+			[thread1, thread2],
+		);
+		assert.deepEqual(
+			filterVisibleChildren(rows, undefined).map((r) => r.workspace),
+			[own, thread1, thread2],
+		);
+		assert.deepEqual(filterVisibleChildren([{ workspace: own }], new Set([own])), []);
+	});
+
+	it("detects when the active workspace or path is inside a hidden child", () => {
+		const root = "ws-root" as WorkspaceId;
+		const coord = "ws-coord" as WorkspaceId;
+		const own = "ws-own" as WorkspaceId;
+		const thread = "ws-thread" as WorkspaceId;
+		const hidden = new Set<WorkspaceId>([own]);
+
+		assert.equal(isActiveInHiddenChild(hidden, own, [root, coord, own]), true);
+		assert.equal(
+			isActiveInHiddenChild(hidden, "ws-nested" as WorkspaceId, [root, coord, own, "ws-nested" as WorkspaceId]),
+			true,
+		);
+		assert.equal(isActiveInHiddenChild(hidden, thread, [root, coord, thread]), false);
+		assert.equal(isActiveInHiddenChild(hidden, coord, [root, coord]), false);
+		assert.equal(isActiveInHiddenChild(undefined, own, [root, coord, own]), false);
 	});
 });

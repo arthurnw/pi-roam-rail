@@ -256,3 +256,26 @@ export function resolveDefaultApp({
 	if (isInstalled(parentOpensWith)) return parentOpensWith;
 	return fallbackApp;
 }
+
+/**
+ * Returns true when the active workspace (or an ancestor in `activePath`) is one of `hiddenChildIds`,
+ * so the parent row can highlight as active in place of its hidden child.
+ */
+export function isActiveInHiddenChild(
+	hiddenChildIds: ReadonlySet<WorkspaceId> | undefined,
+	activeWorkspace: WorkspaceId | undefined,
+	activePath: readonly WorkspaceId[],
+): boolean {
+	if (hiddenChildIds === undefined || hiddenChildIds.size === 0) return false;
+	if (activeWorkspace !== undefined && hiddenChildIds.has(activeWorkspace)) return true;
+	return activePath.some((id) => hiddenChildIds.has(id));
+}
+
+/** Filters direct child rows, omitting any workspace IDs listed in `hiddenChildIds`. */
+export function filterVisibleChildren<T extends { readonly workspace: WorkspaceId }>(
+	rows: readonly T[],
+	hiddenChildIds: ReadonlySet<WorkspaceId> | undefined,
+): readonly T[] {
+	if (hiddenChildIds === undefined || hiddenChildIds.size === 0) return rows;
+	return rows.filter((row) => !hiddenChildIds.has(row.workspace));
+}

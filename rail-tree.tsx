@@ -7,7 +7,7 @@
 // - Extensible row menu via kebab (⋯), desktop right-click, and touch long-press with dynamic "Open in <App>" & "Set default app"
 
 import { IconButton } from "@earendil-works/elanor-react";
-import { type ChildRow, PI_WORKSPACE, type ViewId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type ChildRow, type KindName, PI_WORKSPACE, type ViewId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -42,6 +42,8 @@ import {
 } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import {
+	filterVisibleChildren,
+	isActiveInHiddenChild,
 	resolveDefaultApp,
 	useWorkspaceDefaultApps,
 	useWorkspaceFolds,
@@ -89,6 +91,7 @@ export function AllWorkspacesTree({
 			{hold.held.data.children.rows.map((row) => (
 				<TreeNode
 					activeAncestors={activeAncestors}
+					activePath={activePath}
 					activeWorkspace={activeWorkspace}
 					defaultApps={defaults}
 					depth={0}
@@ -98,7 +101,9 @@ export function AllWorkspacesTree({
 					onNavigate={onNavigate}
 					onSetDefaultApp={setDefaultApp}
 					onSetFold={setFold}
+					parentKind={rootInfo.kind}
 					parentOpensWith={rootOpensWith}
+					parentSummary={null}
 					path={[rootId, row.workspace]}
 					row={row}
 				/>
@@ -111,8 +116,12 @@ function TreeChildren({
 	workspace,
 	depth,
 	path,
+	parentKind,
 	parentOpensWith,
+	parentSummary,
+	hiddenChildIds,
 	activeWorkspace,
+	activePath,
 	activeAncestors,
 	folds,
 	defaultApps,
@@ -124,8 +133,12 @@ function TreeChildren({
 	readonly workspace: WorkspaceId;
 	readonly depth: number;
 	readonly path: readonly WorkspaceId[];
+	readonly parentKind: KindName;
 	readonly parentOpensWith: ViewId | undefined;
+	readonly parentSummary: Readonly<Record<string, unknown>> | null;
+	readonly hiddenChildIds: ReadonlySet<WorkspaceId> | undefined;
 	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activePath: readonly WorkspaceId[];
 	readonly activeAncestors: ReadonlySet<string>;
 	readonly folds: WorkspaceFolds;
 	readonly defaultApps: WorkspaceDefaultApps;
@@ -137,7 +150,7 @@ function TreeChildren({
 	const { t } = useMessages(messages);
 	const hold = useWorkspace(workspace, CHILDREN_READ);
 	if (hold.kind !== "ready") return null;
-	const rows = hold.held.data.children.rows;
+	const rows = filterVisibleChildren(hold.held.data.children.rows, hiddenChildIds);
 	if (rows.length === 0) {
 		return (
 			<li className="anw-rail-quiet" style={{ "--rail-depth": depth } as CSSProperties}>
@@ -150,6 +163,7 @@ function TreeChildren({
 			{rows.map((row) => (
 				<TreeNode
 					activeAncestors={activeAncestors}
+					activePath={activePath}
 					activeWorkspace={activeWorkspace}
 					defaultApps={defaultApps}
 					depth={depth}
@@ -159,7 +173,9 @@ function TreeChildren({
 					onNavigate={onNavigate}
 					onSetDefaultApp={onSetDefaultApp}
 					onSetFold={onSetFold}
+					parentKind={parentKind}
 					parentOpensWith={parentOpensWith}
+					parentSummary={parentSummary}
 					path={[...path, row.workspace]}
 					row={row}
 				/>
@@ -180,8 +196,11 @@ function TreeNode({
 	row,
 	depth,
 	path,
+	parentKind,
 	parentOpensWith,
+	parentSummary,
 	activeWorkspace,
+	activePath,
 	activeAncestors,
 	folds,
 	defaultApps,
@@ -193,8 +212,11 @@ function TreeNode({
 	readonly row: ChildRow;
 	readonly depth: number;
 	readonly path: readonly WorkspaceId[];
+	readonly parentKind: KindName;
 	readonly parentOpensWith: ViewId | undefined;
+	readonly parentSummary: Readonly<Record<string, unknown>> | null;
 	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activePath: readonly WorkspaceId[];
 	readonly activeAncestors: ReadonlySet<string>;
 	readonly folds: WorkspaceFolds;
 	readonly defaultApps: WorkspaceDefaultApps;
@@ -217,6 +239,7 @@ function TreeNode({
 	const contextPopup = usePopup();
 
 	const isPresent = row.presence.kind === "present";
+	const summary = row.presence.kind === "present" ? row.presence.summary : null;
 	const ownHold = useWorkspace(isPresent ? row.workspace : undefined, INFO_READ);
 	const ownOpensWith = ownHold.kind === "ready" ? ownHold.held.data.info.opensWith : undefined;
 
@@ -225,11 +248,43 @@ function TreeNode({
 	const codingRow = codingRows?.get(row.kind);
 	const foldable = !isSession && isPresent;
 
-	// Respect explicit user fold first; otherwise expand only if kind allows auto-expanding active ancestors.
+	const hiddenChildIds = useMemo(() => {
+		if (!customizer?.hiddenChildren) return undefined;
+		const ids = customizer.hiddenChildren({
+			workspace: row.workspace,
+			workspaceKind: row.kind,
+			name: row.name,
+			path,
+			depth,
+			open: false,
+			active: activeWorkspace === row.workspace,
+			parentKind,
+			parentSummary,
+			summary,
+		});
+		return ids.length > 0 ? new Set<WorkspaceId>(ids) : undefined;
+	}, [
+		customizer,
+		row.workspace,
+		row.kind,
+		row.name,
+		path,
+		depth,
+		activeWorkspace,
+		parentKind,
+		parentSummary,
+		summary,
+	]);
+
+	// Respect explicit user fold first; otherwise expand only if kind allows auto-expanding active ancestors
+	// and the active workspace isn't a hidden child of this row.
+	const activeInHiddenChild = isActiveInHiddenChild(hiddenChildIds, activeWorkspace, activePath);
 	const autoExpand = customizer?.autoExpandActive ?? true;
 	const explicit = folds[row.workspace];
-	const isOpen = foldable && (explicit !== undefined ? explicit : autoExpand && activeAncestors.has(row.workspace));
-	const active = activeWorkspace === row.workspace;
+	const isOpen =
+		foldable &&
+		(explicit !== undefined ? explicit : autoExpand && activeAncestors.has(row.workspace) && !activeInHiddenChild);
+	const active = activeWorkspace === row.workspace || activeInHiddenChild;
 
 	const rowContext: RailRowContext = useMemo(
 		() => ({
@@ -240,8 +295,11 @@ function TreeNode({
 			depth,
 			open: isOpen,
 			active,
+			parentKind,
+			parentSummary,
+			summary,
 		}),
-		[row.workspace, row.kind, row.name, path, depth, isOpen, active],
+		[row.workspace, row.kind, row.name, path, depth, isOpen, active, parentKind, parentSummary, summary],
 	);
 
 	const codingRailRow: RailRow = useMemo(
@@ -477,15 +535,19 @@ function TreeNode({
 				<ul className="anw-rail-tree">
 					<TreeChildren
 						activeAncestors={activeAncestors}
+						activePath={activePath}
 						activeWorkspace={activeWorkspace}
 						defaultApps={defaultApps}
 						depth={depth + 1}
 						folds={folds}
+						hiddenChildIds={hiddenChildIds}
 						inCoding={inCoding}
 						onNavigate={onNavigate}
 						onSetDefaultApp={onSetDefaultApp}
 						onSetFold={onSetFold}
+						parentKind={row.kind}
 						parentOpensWith={childInheritedOpensWith}
+						parentSummary={summary}
 						path={path}
 						workspace={row.workspace}
 					/>
