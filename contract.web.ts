@@ -145,3 +145,26 @@ export const RailAppOpeners = railPlugin.registry<readonly RailAppOpener[], Read
 	"app-openers",
 	{ version: 1 },
 );
+
+/** Props passed to a section rendered inside the 52px collapsed desktop rail dock. */
+export type RailCollapsedSectionProps = {
+	readonly activePath: readonly WorkspaceId[];
+	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly currentAppId: string | undefined;
+};
+
+/** A compact vertical section rendered in the 52px collapsed desktop rail dock. */
+export type RailCollapsedSection = {
+	/** Unique section id (e.g. "anw.coordinators.dock"). */
+	readonly id: string;
+	/** Sort order in the collapsed dock (lower = higher; built-in App switcher is 100). */
+	readonly order: number;
+	/** Component rendered inside the 52px collapsed dock. Return `null` when empty. */
+	readonly component: ComponentType<RailCollapsedSectionProps>;
+};
+
+/** Registered collapsed-rail dock sections, sorted by `order`. */
+export const RailCollapsedSections = railPlugin.registry<
+	readonly RailCollapsedSection[],
+	readonly RailCollapsedSection[]
+>("collapsed-sections", { version: 1 });

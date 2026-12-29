@@ -127,10 +127,9 @@ main[data-anw-rail-mobile-swipe] {
 }
 
 .anw-rail-desktop-sidebar[data-collapsed] {
-	padding-block: calc(var(--titlebar-area-height, 0px) + var(--semantic-dimension-space-gap-small))
+	padding-block: calc(var(--titlebar-area-height, 0px) + var(--semantic-dimension-space-padding-small))
 		var(--semantic-dimension-space-padding-x-large);
-	overflow-y: auto;
-	scrollbar-width: none;
+	overflow: hidden;
 }
 
 .anw-rail-desktop-content {
@@ -145,11 +144,136 @@ main[data-anw-rail-mobile-swipe] {
 
 .anw-rail-desktop-sidebar[data-collapsed] .anw-rail-desktop-content {
 	content-visibility: hidden;
+	flex: 0 0 0;
+	block-size: 0;
+	min-block-size: 0;
+	padding: 0;
+	overflow: hidden;
 }
 
 .anw-rail-compact-top {
 	flex: none;
-	padding-block-end: var(--semantic-dimension-space-padding-medium);
+	padding-block-end: var(--semantic-dimension-space-padding-small);
+}
+
+.anw-rail-expanded-host {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.anw-rail-expanded-host[data-hidden] {
+	content-visibility: hidden;
+	flex: 0 0 0;
+	block-size: 0;
+	min-block-size: 0;
+	overflow: hidden;
+}
+
+/* Shared 52px collapsed desktop rail dock (plugin sections + built-in App switcher). */
+.anw-rail-collapsed-dock {
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+	inline-size: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	scrollbar-width: none;
+	padding-block-end: var(--semantic-dimension-space-padding-small);
+}
+
+.anw-rail-collapsed-dock::-webkit-scrollbar {
+	display: none;
+}
+
+.anw-rail-collapsed-section {
+	flex: none;
+	inline-size: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.anw-rail-collapsed-section:empty {
+	display: none;
+}
+
+.anw-rail-collapsed-section:not(:empty)::before,
+.anw-rail-collapsed-apps::before {
+	content: "";
+	display: block;
+	flex: none;
+	inline-size: 1.5rem;
+	block-size: 1px;
+	margin-block: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-small);
+	background: var(--anw-rail-hairline);
+}
+
+.anw-rail-collapsed-apps {
+	flex: none;
+	inline-size: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.anw-rail-collapsed-app-btn {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 2rem;
+	block-size: 2rem;
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-icon-secondary);
+	text-decoration: none;
+	transition:
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease;
+}
+
+.anw-rail-collapsed-app-btn:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-icon-primary);
+}
+
+.anw-rail-collapsed-app-btn:active,
+.anw-rail-collapsed-app-btn[data-active="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-icon-primary);
+}
+
+.anw-rail-collapsed-app-btn[data-active="true"]::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: -0.625rem;
+	inset-block: 0.4375rem;
+	inline-size: 2.5px;
+	border-radius: 0 2px 2px 0;
+	background: var(--semantic-color-text-primary);
+}
+
+.anw-rail-collapsed-app-btn:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.anw-rail-collapsed-app-icon {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.0625rem;
+	block-size: 1.0625rem;
+}
+
+.anw-rail-collapsed-app-icon > svg {
+	inline-size: 100%;
+	block-size: 100%;
 }
 
 .anw-rail-splitter {
@@ -801,6 +925,44 @@ main[data-anw-rail-mobile-swipe] {
 
 	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] {
 		inline-size: var(--anw-rail-collapsed-width);
+		padding-block-start: var(--semantic-dimension-space-padding-small);
+		border-image: none;
+		overflow: hidden;
+	}
+
+	/* Remove svx.look's top horizontal divider and canvas band on Coding's collapsed sidebar title-row spacer. */
+	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] > [data-coding-title-row] {
+		border-block-end: 0;
+		margin-block-end: 0;
+		margin-inline-end: 0;
+		background: transparent;
+	}
+
+	/* Match the global collapsed rail's clean top spacing for Coding's compact + / Search controls. */
+	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] > [data-coding-compact-top] {
+		margin-block-start: 0;
+		padding-block: 0 var(--semantic-dimension-space-padding-small);
+	}
+
+	/* Reveal the collapsed dock mounted inside Coding's rail content slot while UnifiedRail stays hidden. */
+	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] > :has(> [data-coding-rail-scroll]) {
+		content-visibility: visible;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-block-size: 0;
+		min-inline-size: 0;
+		overflow: hidden;
+	}
+
+	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] [data-coding-rail-scroll] {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-block-size: 0;
+		min-inline-size: 0;
+		overflow: hidden;
+		padding: 0;
 	}
 
 	& [data-coding-sidebar] [data-anw-rail][data-coding-rail] {

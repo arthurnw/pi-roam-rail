@@ -2,8 +2,8 @@
 // Steps aside when CodingApp is active (Coding renders `UnifiedRail` via our `RailView` replacement),
 // when an app opts out via `RailAppOverrides`, or on bare/loading screens.
 
-import { Drawer, IconButton, Sidebar, Stack } from "@earendil-works/elanor-react";
-import { bool, nullable, num, PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Drawer, IconButton, Sidebar, Stack, Tooltip } from "@earendil-works/elanor-react";
+import { PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import {
 	AddIcon,
@@ -12,7 +12,6 @@ import {
 	homePath,
 	MenuIcon,
 	navigate,
-	plugin,
 	useLinks,
 	useMe,
 	useMessages,
@@ -39,26 +38,14 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { CodingRailWidth, CodingSidebarCollapsed } from "./coding-slots.ts";
+import { CollapsedRailDock } from "./collapsed-dock.tsx";
 import { type RailAppOverride, RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { railPlugin } from "./plugin.ts";
 import { clampDesktopWidth, DEFAULT_DESKTOP_WIDTH, formatDesktopOffset, MIN_DESKTOP_WIDTH } from "./rail-state.ts";
 import { UnifiedRail } from "./unified-rail.tsx";
 import { useWaitingCount } from "./waiting-count.ts";
-
-const codingWeb = plugin("pi.coding");
-
-/** Shared with `pi.coding` (`rail-width.ts`): single source of truth for desktop rail width across all apps. */
-const CodingRailWidth = codingWeb.pageSlot<number | null>("rail-width", {
-	initial: null,
-	stored: { version: 1, schema: nullable(num()) },
-});
-
-/** Shared with `pi.coding` (`app-frame.tsx`): single source of truth for desktop rail collapse state across all apps. */
-const CodingSidebarCollapsed = codingWeb.pageSlot("sidebar-collapsed", {
-	initial: false,
-	stored: { version: 1, schema: bool() },
-});
 
 const INFO = ["info"] as const;
 const SETTINGS_FACE = { kind: "settings" } as const;
@@ -244,19 +231,37 @@ function DesktopRailSidebar({
 				render={<aside aria-label={t("rail")} data-anw-rail-sidebar="" ref={sidebarRef} />}
 			>
 				{collapsed ? (
-					<Stack align="center" className="anw-rail-compact-top" direction="column" gap="small">
-						{piWorkspace !== undefined ? (
-							<IconButton
-								aria-label={t("newItem")}
-								density="compact"
-								hierarchy="tertiary"
-								onClick={() => sheet.open(COMPACT_NEW_SHEET)}
-							>
-								<AddIcon />
-							</IconButton>
-						) : null}
-						<CommandMenuButton tipSide="inline-end" />
-					</Stack>
+					<>
+						<Stack align="center" className="anw-rail-compact-top" direction="column" gap="small">
+							{piWorkspace !== undefined ? (
+								<Tooltip.Root>
+									<Tooltip.Trigger
+										render={
+											<IconButton
+												aria-label={t("newItem")}
+												density="compact"
+												hierarchy="tertiary"
+												onClick={() => sheet.open(COMPACT_NEW_SHEET)}
+											/>
+										}
+									>
+										<AddIcon />
+									</Tooltip.Trigger>
+									<Tooltip.Portal>
+										<Tooltip.Positioner side="inline-end">
+											<Tooltip.Popup data-coding-tip="">{t("newItem")}</Tooltip.Popup>
+										</Tooltip.Positioner>
+									</Tooltip.Portal>
+								</Tooltip.Root>
+							) : null}
+							<CommandMenuButton tipSide="inline-end" />
+						</Stack>
+						<CollapsedRailDock
+							activePath={activePath}
+							activeWorkspace={activeWorkspace}
+							currentAppId={currentAppId}
+						/>
+					</>
 				) : null}
 				<div className="anw-rail-desktop-content">
 					<nav aria-label={t("rail")} className="anw-rail-nav" data-anw-rail="" data-coding-rail={PI_WORKSPACE}>

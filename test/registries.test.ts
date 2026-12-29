@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ComposeContext, KindName, OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { HomeApp } from "@earendil-works/pi-roam/v1/home";
 import type {
 	RailAppOpener,
 	RailAppOverride,
+	RailCollapsedSection,
 	RailModeEntry,
 	RailRowAction,
 	RailRowCustomizer,
@@ -18,10 +20,12 @@ import {
 	MIN_DESKTOP_WIDTH,
 	resolveDefaultApp,
 	resolveRowManagementPermissions,
+	selectDockApps,
 } from "../rail-state.ts";
 import {
 	composeAppOpeners,
 	composeAppOverrides,
+	composeCollapsedSections,
 	composeModes,
 	composeRowActions,
 	composeRowCustomizers,
@@ -349,6 +353,53 @@ describe("anw.rail registries", () => {
 				parentCanMove: false,
 			}),
 			{ canRename: true, canMove: false, canArchive: false, canDelete: false },
+		);
+	});
+
+	it("orders collapsed rail sections by order and reports duplicates", () => {
+		const { ctx, reports } = makeCtx();
+		const sections: readonly {
+			readonly plugin: string;
+			readonly version: number;
+			readonly value: readonly RailCollapsedSection[];
+		}[] = [
+			{ plugin: "plugin.b", version: 1, value: [{ id: "b", order: 50, component: dummyComponent }] },
+			{
+				plugin: "plugin.a",
+				version: 1,
+				value: [
+					{ id: "a", order: 10, component: dummyComponent },
+					{ id: "b", order: 20, component: dummyComponent },
+				],
+			},
+		];
+		const composed = composeCollapsedSections(sections, ctx);
+		assert.deepEqual(
+			composed.map((s) => s.id),
+			["a", "b"],
+		);
+		assert.equal(reports.length, 1);
+		assert.match(reports[0]!, /"b"/);
+	});
+
+	it("selects listed apps for the collapsed dock switcher while skipping Home and unlisted apps", () => {
+		const coding = "pi.coding.app" as ViewId;
+		const coord = "anw.coordinators.app" as ViewId;
+		const desk = "anw.desk.app" as ViewId;
+		const spend = "anw.spend.app" as ViewId;
+		const hidden = "pi.onboarding.app" as ViewId;
+
+		const apps = [
+			{ id: HomeApp, listed: true },
+			{ id: coding, listed: true },
+			{ id: coord, listed: true },
+			{ id: desk, listed: true },
+			{ id: spend, listed: true },
+			{ id: hidden, listed: false },
+		];
+		assert.deepEqual(
+			selectDockApps(apps).map((a) => a.id),
+			[coding, coord, desk, spend],
 		);
 	});
 });

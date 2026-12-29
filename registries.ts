@@ -4,6 +4,7 @@ import type { ComposeContext, KindName, RegistryTable, ViewId } from "@earendil-
 import type {
 	RailAppOpener,
 	RailAppOverride,
+	RailCollapsedSection,
 	RailModeEntry,
 	RailRowAction,
 	RailRowCustomizer,
@@ -13,6 +14,13 @@ export function composeModes(
 	table: RegistryTable<readonly RailModeEntry[]>,
 	{ report }: ComposeContext,
 ): readonly RailModeEntry[] {
+	return orderedByKey(table, (entry) => entry.id, report);
+}
+
+export function composeCollapsedSections(
+	table: RegistryTable<readonly RailCollapsedSection[]>,
+	{ report }: ComposeContext,
+): readonly RailCollapsedSection[] {
 	return orderedByKey(table, (entry) => entry.id, report);
 }
 

@@ -7,6 +7,7 @@ export const messages = railPlugin.messages({
 		rail: "Navigation",
 		railView: "Rail view",
 		all: "All",
+		apps: "Apps",
 		openRail: "Open navigation",
 		newItem: "New",
 		emptyPlace: "Nothing here yet",

@@ -4,6 +4,7 @@
 // - Desktop sidebar width bounds & CSS offset formatting (persisted via shared `pi.coding` page slots)
 
 import type { OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { HomeApp } from "@earendil-works/pi-roam/v1/home";
 import { useCallback, useSyncExternalStore } from "react";
 import {
 	DEFAULT_SORT_PREFS,
@@ -301,6 +302,13 @@ export function filterWorkspaceApps<T extends WorkspaceAppCandidate, Row>(
 		list.push(app);
 	}
 	return list;
+}
+
+/** Pure filter selecting listed apps for the collapsed dock switcher (excluding Home, which PiMark opens). */
+export function selectDockApps<T extends { readonly id: ViewId; readonly listed: boolean }>(
+	apps: readonly T[],
+): readonly T[] {
+	return apps.filter((app) => app.listed && app.id !== HomeApp);
 }
 
 export type RowManagementPermissions = {
