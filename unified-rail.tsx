@@ -28,7 +28,7 @@ import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes }
 import { messages } from "./messages.ts";
 import { type RailSortField, SORT_FIELDS } from "./rail-sort.ts";
 import { useManualOrders, useRailMode, useRailSort } from "./rail-state.ts";
-import { AllWorkspacesTree } from "./rail-tree.tsx";
+import { AllWorkspacesTree, ArchiveSection } from "./rail-tree.tsx";
 
 const NEW_SHEET = "anw-rail-new";
 const PI_READ = ["info"] as const;
@@ -311,6 +311,7 @@ export function UnifiedRail({
 							/>
 						)}
 					</div>
+					{activeMode === undefined ? <ArchiveSection onNavigate={onNavigate} root={root} /> : null}
 				</>
 			)}
 			{sheet.isOpen(NEW_SHEET) && piWorkspace !== undefined ? (

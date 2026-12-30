@@ -330,7 +330,6 @@ export function AllWorkspacesTree({
 					/>
 				))}
 			</ul>
-			<ArchiveSection onNavigate={onNavigate} root={rootId} />
 			{ghost}
 		</>
 	);
@@ -1601,10 +1600,10 @@ function RenameWorkspaceDialog({
 }
 
 /**
- * Collapsible Archive section below the `All` tree.
+ * Collapsible Archive section pinned to the bottom of the `All` rail view.
  * Collapsed by default; `useArchived` is only mounted while expanded so it adds zero overhead when folded.
  */
-const ArchiveSection = memo(function ArchiveSection({
+export const ArchiveSection = memo(function ArchiveSection({
 	root,
 	onNavigate,
 }: {
@@ -1631,7 +1630,11 @@ const ArchiveSection = memo(function ArchiveSection({
 					<KeyboardArrowDownIcon />
 				</span>
 			</button>
-			{open ? <ArchivedRows onNavigate={onNavigate} root={root} /> : null}
+			{open ? (
+				<div className="anw-rail-archive-body">
+					<ArchivedRows onNavigate={onNavigate} root={root} />
+				</div>
+			) : null}
 		</section>
 	);
 });
