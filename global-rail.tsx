@@ -11,7 +11,6 @@ import {
 	homePath,
 	MenuIcon,
 	navigate,
-	useLinks,
 	useMe,
 	useMessages,
 	useNarrowViewport,
@@ -43,7 +42,6 @@ import { messages } from "./messages.ts";
 import { railPlugin } from "./plugin.ts";
 import { useActiveTarget } from "./rail-shared-ui.tsx";
 import { clampDesktopWidth, DEFAULT_DESKTOP_WIDTH, formatDesktopOffset, MIN_DESKTOP_WIDTH } from "./rail-state.ts";
-import { SETTINGS_FACE } from "./rail-things.ts";
 import { RailNewThingDialog, type RailNewThingRequest, UnifiedRail } from "./unified-rail.tsx";
 import { useWaitingCount } from "./waiting-count.ts";
 
@@ -82,7 +80,6 @@ export function GlobalRailHold() {
 
 function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () => void): RailFootModel {
 	const { t } = useMessages(messages);
-	const links = useLinks();
 	const me = useMe();
 	const shared = useSharedPhoneBar();
 	const [switches, setSwitches] = usePageSlot(CodingSidebarSwitches);
@@ -98,7 +95,9 @@ function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () =
 						pressed: false,
 						toggle: () => {
 							onBeforeNavigate?.();
-							links.open({ kind: "workspace", workspace: piInfo.workspace }, SETTINGS_FACE);
+							// Open Global Pi Settings directly in CodingApp so apps that declare their own
+							// `settingsPiece` (such as CoordinatorApp) do not intercept `{ kind: "settings" }`.
+							navigate(homePath(["~settings"], CodingApp));
 						},
 					}
 				: undefined;
@@ -121,7 +120,7 @@ function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () =
 			inbox,
 			things: { shown: switches.things, show: (things) => setSwitches({ things }) },
 		};
-	}, [frame, isPerson, links, onBeforeNavigate, piInfo, setSwitches, shared, switches.things, t, waitingCount]);
+	}, [frame, isPerson, onBeforeNavigate, piInfo, setSwitches, shared, switches.things, t, waitingCount]);
 }
 
 function DesktopRailSidebar({
