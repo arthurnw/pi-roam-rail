@@ -15,12 +15,15 @@ import {
 	filterVisibleChildren,
 	filterWorkspaceApps,
 	formatDesktopOffset,
+	getArchiveOpen,
 	isActiveInHiddenChild,
 	MAX_DESKTOP_WIDTH,
 	MIN_DESKTOP_WIDTH,
+	resolveArchivedRowPermissions,
 	resolveDefaultApp,
 	resolveRowManagementPermissions,
 	selectDockApps,
+	setArchiveOpen,
 } from "../rail-state.ts";
 import {
 	composeAppOpeners,
@@ -401,5 +404,24 @@ describe("anw.rail registries", () => {
 			selectDockApps(apps).map((a) => a.id),
 			[coding, coord, desk, spend],
 		);
+	});
+
+	it("gates archived row Restore and Delete on parent move permission", () => {
+		assert.deepEqual(resolveArchivedRowPermissions({ parentCanMove: true }), {
+			canRestore: true,
+			canDelete: true,
+		});
+		assert.deepEqual(resolveArchivedRowPermissions({ parentCanMove: false }), {
+			canRestore: false,
+			canDelete: false,
+		});
+	});
+
+	it("starts Archive collapsed by default and toggles in-memory open state", () => {
+		assert.equal(getArchiveOpen(), false);
+		setArchiveOpen(true);
+		assert.equal(getArchiveOpen(), true);
+		setArchiveOpen(false);
+		assert.equal(getArchiveOpen(), false);
 	});
 });

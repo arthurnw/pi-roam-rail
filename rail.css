@@ -895,6 +895,190 @@ main[data-anw-rail-mobile-swipe] {
 	font: var(--semantic-typography-ui-secondary);
 }
 
+/* Collapsible Archive section below the `All` tree. */
+.anw-rail-archive {
+	margin-block-start: var(--semantic-dimension-space-padding-medium);
+	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--anw-rail-hairline-subtle);
+}
+
+.anw-rail-archive-toggle {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	inline-size: 100%;
+	min-block-size: 1.875rem;
+	padding-inline: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-x-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease;
+}
+
+@media (width < 48rem) {
+	.anw-rail-archive-toggle {
+		min-block-size: 2.25rem;
+		font: var(--semantic-typography-ui-primary);
+	}
+}
+
+.anw-rail-archive-toggle:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.anw-rail-archive-toggle:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.anw-rail-archive-caret {
+	flex: none;
+	margin-inline-start: auto;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.anw-rail-archive-caret > svg {
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
+	transition: transform 120ms ease;
+}
+
+.anw-rail-archive-toggle[aria-expanded="false"] .anw-rail-archive-caret > svg {
+	transform: rotate(-90deg);
+}
+
+.anw-rail-archive-list {
+	margin-block-start: 0.125rem;
+}
+
+.anw-rail-archive-note {
+	--rail-depth: 1;
+}
+
+.anw-rail-archive-error {
+	padding-inline: calc(var(--semantic-dimension-space-padding-medium) + 1.125rem)
+		var(--semantic-dimension-space-padding-x-small);
+}
+
+.anw-rail-archived-row {
+	color: var(--semantic-color-text-secondary);
+}
+
+.anw-rail-archived-trigger,
+.anw-rail-archived-static {
+	flex: 1;
+	min-inline-size: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding-inline: 0;
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	border: 0;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+
+.anw-rail-archived-trigger {
+	cursor: pointer;
+}
+
+.anw-rail-archived-trigger:hover {
+	color: var(--semantic-color-text-primary);
+}
+
+.anw-rail-archived-trigger:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+@media (width < 48rem) {
+	.anw-rail-archived-trigger,
+	.anw-rail-archived-static {
+		font: var(--semantic-typography-ui-primary);
+		padding-block: var(--semantic-dimension-space-padding-x-small);
+	}
+}
+
+.anw-rail-archived-text {
+	flex: 1;
+	min-inline-size: 0;
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.anw-rail-archived-name,
+.anw-rail-archived-place {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.anw-rail-archived-name {
+	flex: 0 1 auto;
+}
+
+.anw-rail-archived-place {
+	flex: 1 1 0;
+	font: var(--semantic-typography-ui-tertiary);
+	opacity: 0.8;
+}
+
+.anw-rail-archived-place::before {
+	content: "· ";
+}
+
+.anw-rail-archived-time {
+	flex: none;
+	font: var(--semantic-typography-ui-tertiary);
+	color: var(--semantic-color-text-secondary);
+	opacity: 0.75;
+	white-space: nowrap;
+}
+
+.anw-rail-archive-more-item {
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-medium) + 1.125rem);
+	padding-block: 0.125rem;
+}
+
+.anw-rail-archive-more {
+	display: inline-flex;
+	align-items: center;
+	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.anw-rail-archive-more:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.anw-rail-archive-more:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
 /* Isolate `anw.rail` inside `pi.coding`'s sidebar and drawer from `svx.look` / `pi.coding` overrides
  * (5 `:root`s beat `svx.look`'s 4 `:root`s regardless of stylesheet load order). */
 :root:root:root:root:root {

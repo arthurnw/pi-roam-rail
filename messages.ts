@@ -21,6 +21,12 @@ export const messages = railPlugin.messages({
 		renamePlaceholder: "Name",
 		move: "Move…",
 		archive: "Archive",
+		nothingArchived: "Nothing archived",
+		archiveNotAvailable: "Not available",
+		archivedIn: (place: string) => `in ${place}`,
+		restore: "Restore",
+		restoreAndOpen: "Restore and open",
+		more: "More",
 		delete: "Delete…",
 		deleteTitle: (name: string) => `Delete “${name}”?`,
 		deleteWorkspaceWarning:

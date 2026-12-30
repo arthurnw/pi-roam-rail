@@ -347,6 +347,51 @@ export function resolveRowManagementPermissions(input: {
 	};
 }
 
+export type ArchivedRowPermissions = {
+	readonly canRestore: boolean;
+	readonly canDelete: boolean;
+};
+
+/**
+ * Resolves management permissions for an archived row, matching `pi.coding`:
+ * Restore and Delete both require `move` permission on the archived row's live parent workspace.
+ */
+export function resolveArchivedRowPermissions(input: { readonly parentCanMove: boolean }): ArchivedRowPermissions {
+	return {
+		canRestore: input.parentCanMove,
+		canDelete: input.parentCanMove,
+	};
+}
+
+const archiveOpenListeners = new Set<Listener>();
+let archiveOpenState = false;
+
+export function getArchiveOpen(): boolean {
+	return archiveOpenState;
+}
+
+export function setArchiveOpen(open: boolean): void {
+	if (archiveOpenState === open) return;
+	archiveOpenState = open;
+	for (const fn of archiveOpenListeners) fn();
+}
+
+function subscribeArchiveOpen(onChange: Listener): () => void {
+	archiveOpenListeners.add(onChange);
+	return () => {
+		archiveOpenListeners.delete(onChange);
+	};
+}
+
+/**
+ * In-memory Archive section fold state: always starts collapsed on page load so `useArchived` adds
+ * zero startup overhead, while staying open across in-tab navigation between apps.
+ */
+export function useArchiveOpen(): readonly [boolean, (open: boolean) => void] {
+	const open = useSyncExternalStore(subscribeArchiveOpen, getArchiveOpen, () => false);
+	return [open, setArchiveOpen] as const;
+}
+
 const sortStore = createStorageStore<RailSortPrefs>(
 	SORT_KEY,
 	() => parseSortPrefs(safeGet(SORT_KEY)),
