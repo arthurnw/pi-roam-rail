@@ -17,7 +17,6 @@ import {
 	KeyboardArrowDownIcon,
 	Menu,
 	MoreHorizIcon,
-	OpenInNewIcon,
 	RowList,
 	RowSheet,
 	UnarchiveIcon,
@@ -122,41 +121,26 @@ export const ArchiveSection = memo(function ArchiveSection({
 	readonly onNavigate?: () => void;
 }) {
 	const { t } = useMessages(messages);
-	const based = useLinkHref();
 	const [open, setOpen] = useArchiveOpen();
 	const archiveAppId = useArchiveAppId();
 
 	return (
 		<section className="anw-rail-archive" data-anw-rail-archive={open ? "open" : "folded"}>
-			<div className="anw-rail-archive-head">
-				<button
-					aria-expanded={open}
-					className="anw-rail-archive-toggle"
-					data-anw-rail-archive-toggle=""
-					onClick={() => setOpen(!open)}
-					type="button"
-				>
-					<span aria-hidden className="anw-rail-icon">
-						<ArchiveIcon />
-					</span>
-					<span className="anw-rail-name">{t("archive")}</span>
-					<span aria-hidden className="anw-rail-archive-caret">
-						<KeyboardArrowDownIcon />
-					</span>
-				</button>
-				{archiveAppId !== undefined ? (
-					<a
-						aria-label={t("openFullArchive")}
-						className="anw-rail-archive-open"
-						data-anw-rail-archive-open=""
-						href={based(homePath([], archiveAppId))}
-						onClick={onNavigate ? () => onNavigate() : undefined}
-						title={t("openFullArchive")}
-					>
-						<OpenInNewIcon />
-					</a>
-				) : null}
-			</div>
+			<button
+				aria-expanded={open}
+				className="anw-rail-archive-toggle"
+				data-anw-rail-archive-toggle=""
+				onClick={() => setOpen(!open)}
+				type="button"
+			>
+				<span aria-hidden className="anw-rail-icon">
+					<ArchiveIcon />
+				</span>
+				<span className="anw-rail-name">{t("archive")}</span>
+				<span aria-hidden className="anw-rail-archive-caret">
+					<KeyboardArrowDownIcon />
+				</span>
+			</button>
 			{open ? (
 				<div className="anw-rail-archive-body">
 					<ArchivedRows archiveAppId={archiveAppId} onNavigate={onNavigate} root={root} />
@@ -165,6 +149,31 @@ export const ArchiveSection = memo(function ArchiveSection({
 		</section>
 	);
 });
+
+function ArchiveViewAllItem({
+	archiveAppId,
+	onNavigate,
+}: {
+	readonly archiveAppId: ViewId;
+	readonly onNavigate?: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const based = useLinkHref();
+
+	return (
+		<li>
+			<a
+				className="anw-rail-row anw-rail-archive-view-all"
+				data-anw-rail-archive-view-all=""
+				href={based(homePath([], archiveAppId))}
+				onClick={onNavigate ? () => onNavigate() : undefined}
+				style={{ "--rail-depth": 1 } as CSSProperties}
+			>
+				{t("viewAllInArchive")}
+			</a>
+		</li>
+	);
+}
 
 function ArchivedRows({
 	root,
@@ -176,7 +185,6 @@ function ArchivedRows({
 	readonly onNavigate?: () => void;
 }) {
 	const { t } = useMessages(messages);
-	const based = useLinkHref();
 	const archived = useArchived(root, ARCHIVE_SCREEN);
 	const previewLimit = useArchivePreviewLimit();
 
@@ -185,7 +193,7 @@ function ArchivedRows({
 		return selectArchivePreviewRows(archived.rows, previewLimit, archived.moreAfter);
 	}, [archived, previewLimit]);
 
-	if (archived.kind === "loading" || selection === undefined) return null;
+	if (archived.kind === "loading") return null;
 	if (archived.kind === "unavailable") {
 		return (
 			<div className="anw-rail-quiet anw-rail-archive-note" data-anw-rail-archive-note="">
@@ -200,11 +208,19 @@ function ArchivedRows({
 			</div>
 		);
 	}
+	if (selection === undefined) return null;
 	if (archived.rows.length === 0) {
 		return (
-			<div className="anw-rail-quiet anw-rail-archive-note" data-anw-rail-archive-note="">
-				{t("nothingArchived")}
-			</div>
+			<>
+				<div className="anw-rail-quiet anw-rail-archive-note" data-anw-rail-archive-note="">
+					{t("nothingArchived")}
+				</div>
+				{archiveAppId !== undefined ? (
+					<ul className="anw-rail-tree anw-rail-archive-list" data-anw-rail-archived={root}>
+						<ArchiveViewAllItem archiveAppId={archiveAppId} onNavigate={onNavigate} />
+					</ul>
+				) : null}
+			</>
 		);
 	}
 
@@ -213,21 +229,10 @@ function ArchivedRows({
 			{selection.rows.map((row) => (
 				<ArchivedRowItem key={row.workspace} onNavigate={onNavigate} root={root} row={row} />
 			))}
-			{selection.hasMore ? (
-				archiveAppId !== undefined ? (
-					<li className="anw-rail-archive-more-item">
-						<a
-							className="anw-rail-archive-view-all"
-							data-anw-rail-archive-view-all=""
-							href={based(homePath([], archiveAppId))}
-							onClick={onNavigate ? () => onNavigate() : undefined}
-						>
-							{t("viewAllInArchive")}
-						</a>
-					</li>
-				) : archived.moreAfter ? (
-					<ArchivedMoreItem more={archived.more} />
-				) : null
+			{archiveAppId !== undefined ? (
+				<ArchiveViewAllItem archiveAppId={archiveAppId} onNavigate={onNavigate} />
+			) : archived.moreAfter ? (
+				<ArchivedMoreItem more={archived.more} />
 			) : null}
 		</ul>
 	);

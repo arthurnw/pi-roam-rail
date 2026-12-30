@@ -21,7 +21,6 @@ export const messages = railPlugin.messages({
 		renamePlaceholder: "Name",
 		move: "Move…",
 		archive: "Archive",
-		openFullArchive: "Open full archive",
 		viewAllInArchive: "View all in Archive →",
 		nothingArchived: "Nothing archived",
 		archiveNotAvailable: "Not available",
