@@ -38,6 +38,8 @@ import {
 	ErrorLine,
 	FolderIcon,
 	FolderOpenIcon,
+	KeepIcon,
+	KeepOffIcon,
 	KeyboardArrowDownIcon,
 	Menu,
 	MoreHorizIcon,
@@ -106,6 +108,7 @@ import {
 	resolveRowManagementPermissions,
 	useArchiveOpen,
 	useManualOrders,
+	usePinnedWorkspaces,
 	useRailSort,
 	useThingFolds,
 	useWorkspaceDefaultApps,
@@ -119,6 +122,8 @@ import { SessionStatusMark } from "./status-mark.tsx";
 const ROOT_READ = ["info", "children"] as const;
 const CHILDREN_READ = ["children"] as const;
 const INFO_READ = ["info"] as const;
+const INFO_ACTIVITY_READ = ["info", "activity"] as const;
+const EMPTY_SIBLINGS: readonly WorkspaceId[] = [];
 const ARCHIVE_SCREEN = { screen: "anw.rail" } as const;
 const SETTINGS_FACE = { kind: "settings" } as const;
 const LONG_PRESS_MS = 500;
@@ -280,6 +285,7 @@ export function AllWorkspacesTree({
 	readonly inCoding?: boolean;
 	readonly onNavigate?: () => void;
 }) {
+	const { t } = useMessages(messages);
 	const hold = useWorkspace(root, ROOT_READ);
 	const [switches] = usePageSlot(CodingSidebarSwitches);
 	const thingsShown = switches.things;
@@ -287,6 +293,8 @@ export function AllWorkspacesTree({
 	const hasViews = useCallback((kind: KindName) => (thingPages?.get(kind)?.value.views.length ?? 0) > 0, [thingPages]);
 	const { folds, setFold } = useWorkspaceFolds();
 	const { thingFolds, setThingFold } = useThingFolds();
+	const { pinnedIds, togglePin, unpin } = usePinnedWorkspaces();
+	const pinnedSet = useMemo(() => new Set<WorkspaceId>(pinnedIds), [pinnedIds]);
 	const { defaults, setDefaultApp } = useWorkspaceDefaultApps();
 	const { sort } = useRailSort();
 	const { orders: manualOrders, setParentOrder } = useManualOrders();
@@ -327,11 +335,14 @@ export function AllWorkspacesTree({
 			onSetDefaultApp={setDefaultApp}
 			onSetFold={setFold}
 			onSetThingFold={setThingFold}
+			onTogglePin={togglePin}
+			onUnpin={unpin}
 			parentId={rootId}
 			parentKind={rootInfo.kind}
 			parentOpensWith={rootOpensWith}
 			parentSummary={null}
 			path={[rootId, row.workspace]}
+			pinnedSet={pinnedSet}
 			root={rootId}
 			row={row}
 			siblingIds={rootSiblingIds}
@@ -343,6 +354,44 @@ export function AllWorkspacesTree({
 
 	return (
 		<>
+			{pinnedIds.length > 0 ? (
+				<section aria-label={t("pinned")} className="anw-rail-pinned" data-anw-rail-pinned-section="">
+					<div className="anw-rail-section-label" data-anw-rail-pinned-label="">
+						{t("pinned")}
+					</div>
+					<ul className="anw-rail-tree anw-rail-pinned-list" data-anw-rail-pinned="">
+						{pinnedIds.map((pinnedId) => (
+							<PinnedWorkspaceNode
+								activeAncestors={activeAncestors}
+								activePath={activePath}
+								activeThing={activeThing}
+								activeWorkspace={activeWorkspace}
+								defaultApps={defaults}
+								drag={drag}
+								folds={folds}
+								hasViews={hasViews}
+								inCoding={inCoding}
+								key={pinnedId}
+								manualOrders={manualOrders}
+								onNavigate={onNavigate}
+								onSetDefaultApp={setDefaultApp}
+								onSetFold={setFold}
+								onSetThingFold={setThingFold}
+								onTogglePin={togglePin}
+								onUnpin={unpin}
+								pinnedSet={pinnedSet}
+								root={rootId}
+								rootKind={rootInfo.kind}
+								rootOpensWith={rootOpensWith}
+								sort={sort}
+								thingFolds={thingFolds}
+								thingsShown={thingsShown}
+								workspace={pinnedId}
+							/>
+						))}
+					</ul>
+				</section>
+			) : null}
 			<ul
 				className="anw-rail-tree"
 				data-anw-rail-tree=""
@@ -375,6 +424,122 @@ export function AllWorkspacesTree({
 	);
 }
 
+function PinnedWorkspaceNode({
+	workspace,
+	root,
+	rootKind,
+	rootOpensWith,
+	activeWorkspace,
+	activeThing,
+	activePath,
+	activeAncestors,
+	folds,
+	thingFolds,
+	thingsShown,
+	hasViews,
+	pinnedSet,
+	defaultApps,
+	sort,
+	manualOrders,
+	drag,
+	inCoding,
+	onSetFold,
+	onSetThingFold,
+	onTogglePin,
+	onUnpin,
+	onSetDefaultApp,
+	onNavigate,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly root: WorkspaceId;
+	readonly rootKind: KindName;
+	readonly rootOpensWith: ViewId | undefined;
+	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activeThing: ThingId | undefined;
+	readonly activePath: readonly WorkspaceId[];
+	readonly activeAncestors: ReadonlySet<string>;
+	readonly folds: WorkspaceFolds;
+	readonly thingFolds: WorkspaceFolds;
+	readonly thingsShown: RailThings;
+	readonly hasViews: (kind: KindName) => boolean;
+	readonly pinnedSet: ReadonlySet<WorkspaceId>;
+	readonly defaultApps: WorkspaceDefaultApps;
+	readonly sort: RailSortPrefs;
+	readonly manualOrders: ManualOrderMap;
+	readonly drag: DragController;
+	readonly inCoding: boolean;
+	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
+	readonly onSetThingFold: (key: string, open: boolean) => void;
+	readonly onTogglePin: (workspace: WorkspaceId) => void;
+	readonly onUnpin: (workspace: WorkspaceId) => void;
+	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
+	readonly onNavigate?: () => void;
+}) {
+	const hold = useWorkspace(workspace, INFO_ACTIVITY_READ);
+	const info = hold.kind === "ready" ? hold.held.data.info : undefined;
+	const activity = hold.kind === "ready" ? hold.held.data.activity : undefined;
+
+	const row = useMemo((): ChildRow | undefined => {
+		if (!info?.present || activity === undefined) return undefined;
+		return {
+			workspace: info.workspace,
+			kind: info.kind,
+			name: info.name,
+			leaf: info.kind === SessionWorkspace.name,
+			presence: {
+				kind: "present",
+				touchedAt: activity.touchedAt,
+				attention: activity.attention,
+				summary: activity.summary,
+				access: { private: info.private, count: 0, elevated: 0 },
+				marks: {},
+			},
+		};
+	}, [info, activity]);
+
+	const path = useMemo((): readonly WorkspaceId[] => {
+		if (!info) return [root, workspace];
+		return info.parent !== null ? [info.parent, info.workspace] : [root, info.workspace];
+	}, [info, root, workspace]);
+
+	if (row === undefined || !info?.present) return null;
+
+	return (
+		<TreeNode
+			activeAncestors={activeAncestors}
+			activePath={activePath}
+			activeThing={activeThing}
+			activeWorkspace={activeWorkspace}
+			defaultApps={defaultApps}
+			depth={0}
+			drag={drag}
+			folds={folds}
+			hasViews={hasViews}
+			inCoding={inCoding}
+			inPinnedSection
+			manualOrders={manualOrders}
+			onNavigate={onNavigate}
+			onSetDefaultApp={onSetDefaultApp}
+			onSetFold={onSetFold}
+			onSetThingFold={onSetThingFold}
+			onTogglePin={onTogglePin}
+			onUnpin={onUnpin}
+			parentId={info.parent ?? root}
+			parentKind={rootKind}
+			parentOpensWith={rootOpensWith}
+			parentSummary={null}
+			path={path}
+			pinnedSet={pinnedSet}
+			root={root}
+			row={row}
+			siblingIds={EMPTY_SIBLINGS}
+			sort={sort}
+			thingFolds={thingFolds}
+			thingsShown={thingsShown}
+		/>
+	);
+}
+
 function TreeChildren({
 	workspace,
 	root,
@@ -392,6 +557,7 @@ function TreeChildren({
 	thingFolds,
 	thingsShown,
 	hasViews,
+	pinnedSet,
 	defaultApps,
 	sort,
 	manualOrders,
@@ -399,6 +565,8 @@ function TreeChildren({
 	inCoding,
 	onSetFold,
 	onSetThingFold,
+	onTogglePin,
+	onUnpin,
 	onSetDefaultApp,
 	onNavigate,
 }: {
@@ -418,6 +586,7 @@ function TreeChildren({
 	readonly thingFolds: WorkspaceFolds;
 	readonly thingsShown: RailThings;
 	readonly hasViews: (kind: KindName) => boolean;
+	readonly pinnedSet: ReadonlySet<WorkspaceId>;
 	readonly defaultApps: WorkspaceDefaultApps;
 	readonly sort: RailSortPrefs;
 	readonly manualOrders: ManualOrderMap;
@@ -425,6 +594,8 @@ function TreeChildren({
 	readonly inCoding: boolean;
 	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
 	readonly onSetThingFold: (key: string, open: boolean) => void;
+	readonly onTogglePin: (workspace: WorkspaceId) => void;
+	readonly onUnpin: (workspace: WorkspaceId) => void;
 	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
 }) {
@@ -458,11 +629,14 @@ function TreeChildren({
 			onSetDefaultApp={onSetDefaultApp}
 			onSetFold={onSetFold}
 			onSetThingFold={onSetThingFold}
+			onTogglePin={onTogglePin}
+			onUnpin={onUnpin}
 			parentId={workspace}
 			parentKind={parentKind}
 			parentOpensWith={parentOpensWith}
 			parentSummary={parentSummary}
 			path={[...path, row.workspace]}
+			pinnedSet={pinnedSet}
 			root={root}
 			row={row}
 			siblingIds={siblingIds}
@@ -532,13 +706,17 @@ function TreeNode({
 	thingFolds,
 	thingsShown,
 	hasViews,
+	pinnedSet,
 	defaultApps,
 	sort,
 	manualOrders,
 	drag,
 	inCoding,
+	inPinnedSection = false,
 	onSetFold,
 	onSetThingFold,
+	onTogglePin,
+	onUnpin,
 	onSetDefaultApp,
 	onNavigate,
 }: {
@@ -559,13 +737,17 @@ function TreeNode({
 	readonly thingFolds: WorkspaceFolds;
 	readonly thingsShown: RailThings;
 	readonly hasViews: (kind: KindName) => boolean;
+	readonly pinnedSet: ReadonlySet<WorkspaceId>;
 	readonly defaultApps: WorkspaceDefaultApps;
 	readonly sort: RailSortPrefs;
 	readonly manualOrders: ManualOrderMap;
 	readonly drag: DragController;
 	readonly inCoding: boolean;
+	readonly inPinnedSection?: boolean;
 	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
 	readonly onSetThingFold: (key: string, open: boolean) => void;
+	readonly onTogglePin: (workspace: WorkspaceId) => void;
+	readonly onUnpin: (workspace: WorkspaceId) => void;
 	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
 }) {
@@ -647,6 +829,7 @@ function TreeNode({
 			? async (ctx: Context) => {
 					leaveIfActive();
 					await parentCan.move!.archiveWorkspace({ workspace: row.workspace, archived: true }, ctx);
+					onUnpin(row.workspace);
 				}
 			: undefined;
 
@@ -655,13 +838,14 @@ function TreeNode({
 			? async (ctx: Context) => {
 					leaveIfActive();
 					await parentCan.move!.removeWorkspace({ workspace: row.workspace }, ctx);
+					onUnpin(row.workspace);
 				}
 			: undefined;
 
 	const isSession = row.kind === SessionWorkspace.name;
 	const customizer = customizers?.get(row.kind);
 	const codingRow = codingRows?.get(row.kind);
-	const foldable = isPresent && (!isSession || thingsShown === "all");
+	const foldable = !inPinnedSection && isPresent && (!isSession || thingsShown === "all");
 
 	const hiddenChildIds = useMemo(() => {
 		if (!customizer?.hiddenChildren) return undefined;
@@ -844,6 +1028,9 @@ function TreeNode({
 		return filterWorkspaceApps(registered, appOpeners, rowContext);
 	}, [appsRegistry, appOpeners, rowContext]);
 
+	const canPin = isPresent && !isRoot;
+	const isPinned = pinnedSet.has(row.workspace);
+
 	const menuProps = {
 		rowContext,
 		codingRailRow,
@@ -857,6 +1044,9 @@ function TreeNode({
 		userDefaultApp,
 		onSetDefaultApp: (app: ViewId | null) => onSetDefaultApp(row.workspace, app),
 		onNavigate,
+		canPin,
+		isPinned,
+		onTogglePin: () => onTogglePin(row.workspace),
 		permissions,
 		onRename: renameWorkspace,
 		onArchive: archiveWorkspace,
@@ -871,7 +1061,7 @@ function TreeNode({
 			? () => <CodingFallbackIcon row={codingRailRow} />
 			: (ResolvedKindIcon ?? FallbackKindIcon);
 
-	const manualSortable = drag.enabled && siblingIds.length > 1;
+	const manualSortable = !inPinnedSection && drag.enabled && siblingIds.length > 1;
 	const isDraggingRow = drag.draggingId === row.workspace;
 	const dropEdge =
 		drag.dropTarget !== null && drag.dropTarget.parentId === parentId && drag.dropTarget.targetId === row.workspace
@@ -1103,10 +1293,13 @@ function TreeNode({
 							onSetDefaultApp={onSetDefaultApp}
 							onSetFold={onSetFold}
 							onSetThingFold={onSetThingFold}
+							onTogglePin={onTogglePin}
+							onUnpin={onUnpin}
 							parentKind={row.kind}
 							parentOpensWith={childInheritedOpensWith}
 							parentSummary={summary}
 							path={path}
+							pinnedSet={pinnedSet}
 							root={root}
 							sort={sort}
 							thingFolds={thingFolds}
@@ -1161,6 +1354,9 @@ type SharedRowMenuProps = {
 	readonly userDefaultApp: ViewId | undefined;
 	readonly onSetDefaultApp: (app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
+	readonly canPin: boolean;
+	readonly isPinned: boolean;
+	readonly onTogglePin: () => void;
 	readonly permissions: RowManagementPermissions;
 	readonly onRename: ((name: string, ctx: Context) => Promise<void>) | undefined;
 	readonly onArchive: ((ctx: Context) => Promise<void>) | undefined;
@@ -1251,6 +1447,9 @@ function RowMenuContent({
 	userDefaultApp,
 	onSetDefaultApp,
 	onNavigate,
+	canPin,
+	isPinned,
+	onTogglePin,
 	permissions,
 	onArchive,
 	onOpenDialog,
@@ -1295,6 +1494,19 @@ function RowMenuContent({
 	return (
 		<>
 			<ErrorLine text={archiveAction.error} />
+			{canPin ? (
+				<>
+					<Item
+						closeOnClick
+						icon={isPinned ? <KeepOffIcon /> : <KeepIcon />}
+						key="anw.rail.pin"
+						onClick={onTogglePin}
+					>
+						{isPinned ? t("unpin") : t("pin")}
+					</Item>
+					<Separator />
+				</>
+			) : null}
 			{customItems.length > 0 ? (
 				<>
 					{customItems.map((item) => {
@@ -1468,6 +1680,9 @@ function RowMenuSheet({
 	userDefaultApp,
 	onSetDefaultApp,
 	onNavigate,
+	canPin,
+	isPinned,
+	onTogglePin,
 	permissions,
 	onRename,
 	onArchive,
@@ -1516,6 +1731,19 @@ function RowMenuSheet({
 			{({ close, rename }) => (
 				<>
 					<ErrorLine text={archiveAction.error} />
+					{canPin ? (
+						<RowList>
+							<ActionRow
+								Icon={isPinned ? KeepOffIcon : KeepIcon}
+								label={isPinned ? t("unpin") : t("pin")}
+								onChoose={() => {
+									close();
+									onTogglePin();
+								}}
+								plain
+							/>
+						</RowList>
+					) : null}
 					{customItems.length > 0 ? (
 						<RowList>
 							{customItems.map((item) => (

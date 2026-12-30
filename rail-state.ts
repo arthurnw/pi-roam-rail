@@ -25,6 +25,7 @@ const DEFAULT_APPS_KEY = "anw.rail:default-apps";
 const SORT_KEY = "anw.rail:sort";
 const MANUAL_ORDER_KEY = "anw.rail:manual-order";
 const THING_FOLDS_KEY = "anw.rail:thing-folds";
+const PINNED_KEY = "anw.rail:pinned";
 
 export const DEFAULT_DESKTOP_WIDTH = 288;
 export const MIN_DESKTOP_WIDTH = 200;
@@ -457,4 +458,88 @@ export function useThingFolds() {
 		thingFoldsStore.set({ ...current, [key]: open });
 	}, []);
 	return { thingFolds, setThingFold };
+}
+
+const EMPTY_PINNED: readonly WorkspaceId[] = [];
+const COORDINATOR_WORKSPACE_KIND = "anw.coordinators.workspace";
+export const COORDINATOR_DOCK_SECTION_ID = "anw.coordinators.dock";
+
+/** Parses persisted pinned workspace/session IDs from JSON, deduplicating while preserving order. */
+export function parsePinnedWorkspaces(raw: string | null): readonly WorkspaceId[] {
+	if (!raw) return EMPTY_PINNED;
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return EMPTY_PINNED;
+		const seen = new Set<string>();
+		const next: WorkspaceId[] = [];
+		for (const item of parsed) {
+			if (typeof item === "string" && item.length > 0 && !seen.has(item)) {
+				seen.add(item);
+				next.push(item as WorkspaceId);
+			}
+		}
+		return next.length > 0 ? next : EMPTY_PINNED;
+	} catch {
+		return EMPTY_PINNED;
+	}
+}
+
+/** Adds `workspace` to the end of `current` if absent, or removes it if already pinned. */
+export function togglePinnedWorkspace(current: readonly WorkspaceId[], workspace: WorkspaceId): readonly WorkspaceId[] {
+	if (current.includes(workspace)) {
+		const next = current.filter((id) => id !== workspace);
+		return next.length > 0 ? next : EMPTY_PINNED;
+	}
+	return [...current, workspace];
+}
+
+/** Removes `workspace` from `current` if present; returns `current` unchanged otherwise. */
+export function removePinnedWorkspace(current: readonly WorkspaceId[], workspace: WorkspaceId): readonly WorkspaceId[] {
+	if (!current.includes(workspace)) return current;
+	const next = current.filter((id) => id !== workspace);
+	return next.length > 0 ? next : EMPTY_PINNED;
+}
+
+/**
+ * Skips coordinator workspaces in the collapsed Pinned dock when `CoordinatorsCollapsedDock` is already active,
+ * preventing duplicate avatars in the 52px collapsed rail.
+ */
+export function shouldSkipInCollapsedPinnedDock(kind: string, hasCoordinatorDock: boolean): boolean {
+	return hasCoordinatorDock && kind === COORDINATOR_WORKSPACE_KIND;
+}
+
+/** Extracts a crisp 1-2 character uppercase monogram for a pinned item without a custom icon. */
+export function monogramOf(name: string): string {
+	const trimmed = name.trim();
+	if (trimmed.length === 0) return "?";
+	const words = trimmed.split(/[\s\-_/]+/).filter((part) => part.length > 0);
+	if (words.length >= 2) {
+		const first = [...words[0]!][0] ?? "";
+		const second = [...words[1]!][0] ?? "";
+		return `${first}${second}`.toUpperCase();
+	}
+	const chars = [...trimmed];
+	return chars.slice(0, 2).join("").toUpperCase();
+}
+
+const pinnedStore = createStorageStore<readonly WorkspaceId[]>(
+	PINNED_KEY,
+	() => parsePinnedWorkspaces(safeGet(PINNED_KEY)),
+	(next) => safeSet(PINNED_KEY, JSON.stringify(next)),
+	EMPTY_PINNED,
+);
+
+/** Persisted manually pinned workspace/session IDs, synced across tabs and apps. */
+export function usePinnedWorkspaces() {
+	const pinnedIds = useSyncExternalStore(pinnedStore.subscribe, pinnedStore.getSnapshot, () => EMPTY_PINNED);
+	const togglePin = useCallback((workspace: WorkspaceId) => {
+		const current = pinnedStore.getSnapshot();
+		pinnedStore.set(togglePinnedWorkspace(current, workspace));
+	}, []);
+	const unpin = useCallback((workspace: WorkspaceId) => {
+		const current = pinnedStore.getSnapshot();
+		const next = removePinnedWorkspace(current, workspace);
+		if (next !== current) pinnedStore.set(next);
+	}, []);
+	return { pinnedIds, togglePin, unpin };
 }
