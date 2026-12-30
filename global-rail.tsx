@@ -7,7 +7,6 @@ import { PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import {
 	AddIcon,
-	AddThing,
 	DockToRightIcon,
 	homePath,
 	MenuIcon,
@@ -19,7 +18,6 @@ import {
 	usePageSlot,
 	usePageView,
 	useRegistry,
-	useSheet,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem, usePhoneNavigation, useSharedPhoneBar } from "@earendil-works/pi-roam/v1/web/chrome";
@@ -44,12 +42,11 @@ import { type RailAppOverride, RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { railPlugin } from "./plugin.ts";
 import { clampDesktopWidth, DEFAULT_DESKTOP_WIDTH, formatDesktopOffset, MIN_DESKTOP_WIDTH } from "./rail-state.ts";
-import { UnifiedRail } from "./unified-rail.tsx";
+import { RailNewThingDialog, type RailNewThingRequest, UnifiedRail } from "./unified-rail.tsx";
 import { useWaitingCount } from "./waiting-count.ts";
 
 const INFO = ["info"] as const;
 const SETTINGS_FACE = { kind: "settings" } as const;
-const COMPACT_NEW_SHEET = "anw-rail-compact-new";
 const KEY_STEP = 16;
 
 /** Explicit user dismissal reasons accepted from Base UI's Drawer.Root onOpenChange. */
@@ -152,7 +149,8 @@ function DesktopRailSidebar({
 	const [draggedWidth, setDraggedWidth] = useState<number | undefined>(undefined);
 	const [measuredWidth, setMeasuredWidth] = useState(DEFAULT_DESKTOP_WIDTH);
 	const sidebarRef = useRef<HTMLElement>(null);
-	const sheet = useSheet();
+	const [newThing, setNewThing] = useState<RailNewThingRequest | undefined>(undefined);
+	const closeNewThing = useCallback(() => setNewThing(undefined), []);
 	const piHold = useWorkspace(PI_WORKSPACE, INFO);
 	const piWorkspace =
 		piHold.kind === "ready" && piHold.held.data.info.present ? piHold.held.data.info.workspace : undefined;
@@ -265,7 +263,7 @@ function DesktopRailSidebar({
 												aria-label={t("newItem")}
 												density="compact"
 												hierarchy="tertiary"
-												onClick={() => sheet.open(COMPACT_NEW_SHEET)}
+												onClick={() => setNewThing({ workspace: piWorkspace })}
 											/>
 										}
 									>
@@ -296,6 +294,7 @@ function DesktopRailSidebar({
 								activeWorkspace={activeWorkspace}
 								currentAppId={currentAppId}
 								customOverride={customOverride}
+								onNewThing={setNewThing}
 							/>
 						)}
 					</nav>
@@ -318,9 +317,7 @@ function DesktopRailSidebar({
 					tabIndex={0}
 				/>
 			)}
-			{sheet.isOpen(COMPACT_NEW_SHEET) && piWorkspace !== undefined ? (
-				<AddThing onAdded={sheet.close} onClose={sheet.close} opens workspace={piWorkspace} />
-			) : null}
+			<RailNewThingDialog onClose={closeNewThing} request={newThing} />
 		</div>
 	);
 }
@@ -343,6 +340,9 @@ function MobileRailDrawer({
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const openDrawer = useCallback(() => setDrawerOpen(true), []);
 	const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+	// Hoist AddThing above the drawer body so closing the drawer on `+` does not unmount the dialog.
+	const [newThing, setNewThing] = useState<RailNewThingRequest | undefined>(undefined);
+	const closeNewThing = useCallback(() => setNewThing(undefined), []);
 
 	useEffect(() => {
 		if (!active) setDrawerOpen(false);
@@ -462,6 +462,7 @@ function MobileRailDrawer({
 										currentAppId={currentAppId}
 										customOverride={customOverride}
 										onNavigate={closeDrawer}
+										onNewThing={setNewThing}
 									/>
 								) : null}
 							</nav>
@@ -470,6 +471,7 @@ function MobileRailDrawer({
 					</Drawer.Viewport>
 				</Drawer.Portal>
 			</Drawer.Root>
+			<RailNewThingDialog onClose={closeNewThing} request={newThing} />
 		</>
 	);
 }

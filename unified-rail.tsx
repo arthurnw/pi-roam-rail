@@ -2,7 +2,7 @@
 // and the global mobile swipe drawer.
 
 import { Button, IconButton } from "@earendil-works/elanor-react";
-import { type KindName, PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
 	AddThing,
@@ -20,19 +20,46 @@ import {
 	useMessageText,
 	usePopup,
 	useRegistry,
-	useSheet,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ExpandedAppSwitcher } from "./collapsed-dock.tsx";
 import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { type RailSortField, SORT_FIELDS } from "./rail-sort.ts";
-import { useManualOrders, useRailMode, useRailSort } from "./rail-state.ts";
+import {
+	dispatchRailNewAction,
+	type RailNewThingRequest,
+	resolveRailNewAction,
+	useManualOrders,
+	useRailMode,
+	useRailSort,
+} from "./rail-state.ts";
 import { AllWorkspacesTree, ArchiveSection } from "./rail-tree.tsx";
 
-const NEW_SHEET = "anw-rail-new";
 const PI_READ = ["info"] as const;
+
+export type { RailNewThingRequest };
+
+/** Shared AddThing host rendered above unmounting rail containers (e.g. mobile drawer, collapsed sidebar). */
+export function RailNewThingDialog({
+	request,
+	onClose,
+}: {
+	readonly request: RailNewThingRequest | undefined;
+	readonly onClose: () => void;
+}) {
+	if (request === undefined) return null;
+	return (
+		<AddThing
+			onAdded={onClose}
+			onClose={onClose}
+			opens
+			start={request.startKind !== undefined ? { kind: request.startKind } : undefined}
+			workspace={request.workspace}
+		/>
+	);
+}
 
 function SortArrowsIcon() {
 	return (
@@ -164,6 +191,7 @@ export function UnifiedRail({
 	customOverride,
 	inCoding = false,
 	onNavigate,
+	onNewThing,
 }: {
 	readonly root?: WorkspaceId;
 	readonly activeWorkspace: WorkspaceId | undefined;
@@ -173,6 +201,8 @@ export function UnifiedRail({
 	readonly customOverride?: RailAppOverride;
 	readonly inCoding?: boolean;
 	readonly onNavigate?: () => void;
+	/** Optional hoisted AddThing opener so closing an unmounting drawer does not kill the dialog. */
+	readonly onNewThing?: (request: RailNewThingRequest) => void;
 }) {
 	const { t } = useMessages(messages);
 	const text = useMessageText();
@@ -180,7 +210,8 @@ export function UnifiedRail({
 	const piHold = useWorkspace(PI_WORKSPACE, PI_READ);
 	const piWorkspace =
 		piHold.kind === "ready" && piHold.held.data.info.present ? piHold.held.data.info.workspace : undefined;
-	const sheet = useSheet();
+	const [localNewThing, setLocalNewThing] = useState<RailNewThingRequest | undefined>(undefined);
+	const closeLocalNewThing = useCallback(() => setLocalNewThing(undefined), []);
 
 	const defaultModeId = useMemo(() => {
 		if (currentAppId !== undefined) {
@@ -197,20 +228,18 @@ export function UnifiedRail({
 	);
 	const effectiveModeId = activeMode ? activeMode.id : ALL_RAIL_MODE_ID;
 
-	const newStartKind: KindName | undefined = activeMode?.onNew?.workspaceKind;
 	const newLabel = activeMode?.onNew ? text(activeMode.onNew.label) : t("newItem");
+	const newAction = resolveRailNewAction(activeMode, piWorkspace);
 
 	const handleNew = () => {
-		if (activeMode?.onNew?.run) {
-			onNavigate?.();
-			activeMode.onNew.run();
-			return;
-		}
-		onNavigate?.();
-		sheet.open(NEW_SHEET);
+		dispatchRailNewAction(newAction, {
+			onNavigate,
+			onNewThing,
+			onLocalNewThing: setLocalNewThing,
+		});
 	};
 
-	const canMakeNew = activeMode?.onNew?.run !== undefined || piWorkspace !== undefined;
+	const canMakeNew = newAction !== undefined;
 	const CustomAppView = customOverride?.mode === "custom" ? customOverride.component : undefined;
 
 	return (
@@ -319,15 +348,7 @@ export function UnifiedRail({
 				</>
 			)}
 			<ExpandedAppSwitcher currentAppId={currentAppId} onNavigate={onNavigate} />
-			{sheet.isOpen(NEW_SHEET) && piWorkspace !== undefined ? (
-				<AddThing
-					onAdded={sheet.close}
-					onClose={sheet.close}
-					opens
-					start={newStartKind ? { kind: newStartKind } : undefined}
-					workspace={piWorkspace}
-				/>
-			) : null}
+			<RailNewThingDialog onClose={closeLocalNewThing} request={localNewThing} />
 		</div>
 	);
 }

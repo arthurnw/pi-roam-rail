@@ -7,11 +7,12 @@ import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { useMessages, useNarrowViewport, usePageSlot, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import type { RailModel } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
+import { useCallback, useState } from "react";
 import { CodingSidebarCollapsed } from "./coding-slots.ts";
 import { CollapsedRailDock } from "./collapsed-dock.tsx";
 import { RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
-import { UnifiedRail } from "./unified-rail.tsx";
+import { RailNewThingDialog, type RailNewThingRequest, UnifiedRail } from "./unified-rail.tsx";
 
 export function CodingRailView({ model }: { readonly model: RailModel }) {
 	const { t } = useMessages(messages);
@@ -21,6 +22,8 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 	const overrides = useRegistry(RailAppOverrides);
 	const override = overrides?.get(CodingApp);
 	const showCollapsedDock = !narrow && collapsed;
+	const [newThing, setNewThing] = useState<RailNewThingRequest | undefined>(undefined);
+	const closeNewThing = useCallback(() => setNewThing(undefined), []);
 
 	const activePath: readonly WorkspaceId[] = route.kind === "target" ? route.path : [];
 	const activeWorkspace: WorkspaceId | undefined =
@@ -50,10 +53,12 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 						currentAppId={CodingApp}
 						customOverride={override}
 						inCoding
+						onNewThing={setNewThing}
 						root={model.root}
 					/>
 				)}
 			</div>
+			<RailNewThingDialog onClose={closeNewThing} request={newThing} />
 		</nav>
 	);
 }

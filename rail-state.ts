@@ -3,9 +3,10 @@
 // - 3-state workspace fold map (`true` = expanded, `false` = collapsed, `undefined` = untouched)
 // - Desktop sidebar width bounds & CSS offset formatting (persisted via shared `pi.coding` page slots)
 
-import type { OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { KindName, OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { HomeApp } from "@earendil-works/pi-roam/v1/home";
 import { useCallback, useSyncExternalStore } from "react";
+import type { RailModeEntry } from "./contract.web.ts";
 import {
 	DEFAULT_SORT_PREFS,
 	EMPTY_MANUAL_ORDERS,
@@ -547,4 +548,57 @@ export function usePinnedWorkspaces() {
 		if (next !== current) pinnedStore.set(next);
 	}, []);
 	return { pinnedIds, togglePin, unpin };
+}
+
+export type RailNewThingRequest = {
+	readonly workspace: WorkspaceId;
+	readonly startKind?: KindName;
+};
+
+export type RailNewAction =
+	| { readonly kind: "run"; readonly run: () => void }
+	| { readonly kind: "add-thing"; readonly request: RailNewThingRequest };
+
+/** Resolves what tapping the rail's `+` button does for the active mode and root workspace. */
+export function resolveRailNewAction(
+	activeMode: Pick<RailModeEntry, "onNew"> | undefined,
+	piWorkspace: WorkspaceId | undefined,
+): RailNewAction | undefined {
+	if (activeMode?.onNew?.run !== undefined) {
+		return { kind: "run", run: activeMode.onNew.run };
+	}
+	if (piWorkspace === undefined) return undefined;
+	const startKind = activeMode?.onNew?.workspaceKind;
+	return {
+		kind: "add-thing",
+		request: startKind !== undefined ? { workspace: piWorkspace, startKind } : { workspace: piWorkspace },
+	};
+}
+
+/**
+ * Executes the rail's `+` action. Only calls `onNavigate` (closing a mobile drawer) before opening
+ * `AddThing` when the host hoisted the dialog via `onNewThing`; otherwise leaves the drawer mounted
+ * so a local `AddThing` is not immediately unmounted.
+ */
+export function dispatchRailNewAction(
+	action: RailNewAction | undefined,
+	handlers: {
+		readonly onNavigate?: () => void;
+		readonly onNewThing?: (request: RailNewThingRequest) => void;
+		readonly onLocalNewThing: (request: RailNewThingRequest) => void;
+	},
+): boolean {
+	if (action === undefined) return false;
+	if (action.kind === "run") {
+		handlers.onNavigate?.();
+		action.run();
+		return true;
+	}
+	if (handlers.onNewThing !== undefined) {
+		handlers.onNavigate?.();
+		handlers.onNewThing(action.request);
+		return true;
+	}
+	handlers.onLocalNewThing(action.request);
+	return true;
 }

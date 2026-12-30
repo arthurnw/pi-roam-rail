@@ -12,6 +12,7 @@ import type {
 } from "../contract.web.ts";
 import {
 	clampDesktopWidth,
+	dispatchRailNewAction,
 	filterVisibleChildren,
 	filterWorkspaceApps,
 	formatDesktopOffset,
@@ -19,8 +20,10 @@ import {
 	isActiveInHiddenChild,
 	MAX_DESKTOP_WIDTH,
 	MIN_DESKTOP_WIDTH,
+	type RailNewThingRequest,
 	resolveArchivedRowPermissions,
 	resolveDefaultApp,
+	resolveRailNewAction,
 	resolveRowManagementPermissions,
 	selectDockApps,
 	setArchiveOpen,
@@ -423,5 +426,96 @@ describe("anw.rail registries", () => {
 		assert.equal(getArchiveOpen(), true);
 		setArchiveOpen(false);
 		assert.equal(getArchiveOpen(), false);
+	});
+
+	it("resolves rail `+` action across All, workspaceKind modes, and custom run modes", () => {
+		const piWs = "ws-pi" as WorkspaceId;
+		const coordKind = "anw.coordinators.workspace" as KindName;
+		let ran = false;
+
+		assert.deepEqual(resolveRailNewAction(undefined, piWs), {
+			kind: "add-thing",
+			request: { workspace: piWs },
+		});
+		assert.equal(resolveRailNewAction(undefined, undefined), undefined);
+		assert.deepEqual(resolveRailNewAction({ onNew: { label: dummyMsg, workspaceKind: coordKind } }, piWs), {
+			kind: "add-thing",
+			request: { workspace: piWs, startKind: coordKind },
+		});
+
+		const runAction = resolveRailNewAction(
+			{
+				onNew: {
+					label: dummyMsg,
+					run: () => {
+						ran = true;
+					},
+				},
+			},
+			undefined,
+		);
+		assert.equal(runAction?.kind, "run");
+		if (runAction?.kind === "run") runAction.run();
+		assert.equal(ran, true);
+	});
+
+	it("closes the drawer before opening hoisted AddThing, and preserves drawer mount for local fallback", () => {
+		const piWs = "ws-pi" as WorkspaceId;
+		const coordKind = "anw.coordinators.workspace" as KindName;
+		const action = resolveRailNewAction({ onNew: { label: dummyMsg, workspaceKind: coordKind } }, piWs);
+
+		// MobileRailDrawer / DesktopRailSidebar / CodingRailView hoist AddThing via onNewThing:
+		// drawer closes cleanly and hoisted AddThing receives the request.
+		const hoistedEvents: string[] = [];
+		let hoistedReq: RailNewThingRequest | undefined;
+		assert.equal(
+			dispatchRailNewAction(action, {
+				onNavigate: () => hoistedEvents.push("close-drawer"),
+				onNewThing: (req) => {
+					hoistedEvents.push("open-hoisted");
+					hoistedReq = req;
+				},
+				onLocalNewThing: () => hoistedEvents.push("open-local"),
+			}),
+			true,
+		);
+		assert.deepEqual(hoistedEvents, ["close-drawer", "open-hoisted"]);
+		assert.deepEqual(hoistedReq, { workspace: piWs, startKind: coordKind });
+
+		// Without a hoisted onNewThing host, do not call onNavigate (which could unmount the local dialog).
+		const localEvents: string[] = [];
+		let localReq: RailNewThingRequest | undefined;
+		assert.equal(
+			dispatchRailNewAction(action, {
+				onNavigate: () => localEvents.push("close-drawer"),
+				onLocalNewThing: (req) => {
+					localEvents.push("open-local");
+					localReq = req;
+				},
+			}),
+			true,
+		);
+		assert.deepEqual(localEvents, ["open-local"]);
+		assert.deepEqual(localReq, { workspace: piWs, startKind: coordKind });
+
+		// Custom `run` mode always closes the drawer and invokes `run`.
+		const runEvents: string[] = [];
+		const runAction = resolveRailNewAction(
+			{
+				onNew: {
+					label: dummyMsg,
+					run: () => runEvents.push("custom-run"),
+				},
+			},
+			piWs,
+		);
+		assert.equal(
+			dispatchRailNewAction(runAction, {
+				onNavigate: () => runEvents.push("close-drawer"),
+				onLocalNewThing: () => runEvents.push("open-local"),
+			}),
+			true,
+		);
+		assert.deepEqual(runEvents, ["close-drawer", "custom-run"]);
 	});
 });
