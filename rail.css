@@ -23,6 +23,7 @@
 	);
 	--anw-rail-segment-shadow: light-dark(0 1px 2px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.28));
 	--anw-rail-icon-secondary: var(--semantic-color-icon-secondary);
+	--anw-rail-icon-size: var(--semantic-dimension-size-icon);
 	--anw-rail-text-secondary: var(--semantic-color-text-secondary);
 	--anw-rail-ui-primary: var(--semantic-typography-ui-primary);
 	--anw-rail-ui-secondary: var(--semantic-typography-ui-secondary);
@@ -272,6 +273,83 @@ main[data-anw-rail-mobile-swipe] {
 }
 
 .anw-rail-collapsed-app-icon > svg {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+/* Compact horizontal app switcher strip pinned at the bottom of the expanded rail (above the footer). */
+.anw-rail-expanded-apps {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--anw-rail-hairline-subtle);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.anw-rail-expanded-apps::-webkit-scrollbar {
+	display: none;
+}
+
+.anw-rail-expanded-app-btn {
+	position: relative;
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 2rem;
+	block-size: 2rem;
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-icon-secondary);
+	text-decoration: none;
+	transition:
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease;
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	.anw-rail-expanded-app-btn {
+		inline-size: 2.25rem;
+		block-size: 2.25rem;
+	}
+}
+
+.anw-rail-expanded-app-btn:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-icon-primary);
+}
+
+.anw-rail-expanded-app-btn:active,
+.anw-rail-expanded-app-btn[data-active="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-icon-primary);
+}
+
+.anw-rail-expanded-app-btn[data-active="true"]::after {
+	content: "";
+	position: absolute;
+	inset-block-end: 0.125rem;
+	inset-inline: 0.5rem;
+	block-size: 2px;
+	border-radius: 1px;
+	background: var(--semantic-color-text-primary);
+}
+
+.anw-rail-expanded-app-btn:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.anw-rail-expanded-app-icon {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.0625rem;
+	block-size: 1.0625rem;
+}
+
+.anw-rail-expanded-app-icon > svg {
 	inline-size: 100%;
 	block-size: 100%;
 }
@@ -949,6 +1027,11 @@ main[data-anw-rail-mobile-swipe] {
 	outline-offset: 0;
 }
 
+.anw-rail-archive-toggle .anw-rail-icon > svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
 .anw-rail-archive-caret {
 	flex: none;
 	margin-inline-start: auto;
@@ -1094,10 +1177,23 @@ main[data-anw-rail-mobile-swipe] {
 	& :is([data-coding-sidebar], [data-coding-drawer-kept]):has([data-anw-rail]) {
 		--semantic-color-background-canvas: var(--anw-rail-surface);
 		--semantic-color-icon-secondary: var(--anw-rail-icon-secondary);
+		--semantic-dimension-size-icon: var(--anw-rail-icon-size);
 		--semantic-color-text-secondary: var(--anw-rail-text-secondary);
 		--semantic-typography-ui-primary: var(--anw-rail-ui-primary);
 		--semantic-typography-ui-secondary: var(--anw-rail-ui-secondary);
 		background: var(--anw-rail-surface);
+	}
+
+	/* Neutralize svx.look's `[data-coding-sidebar] button svg { 1rem }` so footer, compact-top, and rail header
+	 * icon buttons keep the exact same Elanor icon size in Coding as in every non-Coding app. */
+	& [data-coding-sidebar]:has([data-anw-rail]) :is([data-coding-rail-foot], [data-coding-compact-top]) button svg,
+	&
+		[data-coding-sidebar]:has([data-anw-rail])
+		[data-anw-rail]
+		:is(.anw-rail-sort-btn, .anw-rail-new-icon, .anw-rail-more)
+		svg {
+		inline-size: var(--anw-rail-icon-size);
+		block-size: var(--anw-rail-icon-size);
 	}
 
 	& [data-coding-sidebar]:has([data-anw-rail]) {
@@ -1137,11 +1233,11 @@ main[data-anw-rail-mobile-swipe] {
 		padding-block: 0 var(--semantic-dimension-space-padding-small);
 	}
 
-	/* Make Coding's rail scroll host (desktop ScrollAreaRoot > ScrollAreaViewport > ScrollAreaContent,
-	 * and mobile drawer [data-coding-rail-scroll]) a full-height flex column in both expanded and collapsed
-	 * states so `.anw-rail-scroll` owns scrolling and bottom-pinned sections like Archive stay anchored
-	 * directly above the rail footer. */
-	& [data-coding-sidebar]:has([data-anw-rail]) > :has(> [data-coding-rail-scroll]) {
+	/* Make Coding's rail scroll host (`.railContent` > ScrollAreaRoot > `[data-coding-rail-scroll]` > ScrollAreaContent,
+	 * and mobile drawer `[data-coding-rail-scroll]`) a full-height flex column in both expanded and collapsed
+	 * states so `.anw-rail-scroll` owns scrolling, `CollapsedRailDock` stays visible in Coding's collapsed sidebar,
+	 * and bottom-pinned sections like Archive and the expanded App switcher stay anchored directly above the footer. */
+	& [data-coding-sidebar]:has([data-anw-rail]) > :has([data-coding-rail-scroll]) {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
@@ -1150,8 +1246,17 @@ main[data-anw-rail-mobile-swipe] {
 		overflow: hidden;
 	}
 
-	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] > :has(> [data-coding-rail-scroll]) {
+	& [data-coding-sidebar]:has([data-anw-rail])[data-collapsed] > :has([data-coding-rail-scroll]) {
 		content-visibility: visible;
+	}
+
+	& [data-coding-sidebar]:has([data-anw-rail]) > :has([data-coding-rail-scroll]) > :has(> [data-coding-rail-scroll]) {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-block-size: 0;
+		min-inline-size: 0;
+		overflow: hidden;
 	}
 
 	& :is([data-coding-sidebar], [data-coding-drawer-kept]):has([data-anw-rail]) [data-coding-rail-scroll] {
@@ -1214,9 +1319,15 @@ main[data-anw-rail-mobile-swipe] {
 		font-weight: 600;
 	}
 
-	& [data-anw-rail] .anw-rail-fold svg {
+	& [data-anw-rail] .anw-rail-fold svg,
+	& [data-anw-rail] .anw-rail-archive-caret > svg {
 		inline-size: 0.875rem;
 		block-size: 0.875rem;
+	}
+
+	& [data-anw-rail] .anw-rail-archive-toggle .anw-rail-icon > svg {
+		inline-size: 1rem;
+		block-size: 1rem;
 	}
 }
 

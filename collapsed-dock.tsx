@@ -58,17 +58,20 @@ export function CollapsedRailDock({
 	);
 }
 
-function CollapsedAppSwitcher({ currentAppId }: { readonly currentAppId: string | undefined }) {
-	const { t } = useMessages(messages);
-	const text = useMessageText();
-	const based = useLinkHref();
+function useDockApps() {
 	const registered = useRegistry(Apps);
-
-	const apps = useMemo(() => {
+	return useMemo(() => {
 		if (registered === undefined) return [];
 		const all = [...registered.byId.values()].map(({ value }) => value);
 		return selectDockApps(all);
 	}, [registered]);
+}
+
+function CollapsedAppSwitcher({ currentAppId }: { readonly currentAppId: string | undefined }) {
+	const { t } = useMessages(messages);
+	const text = useMessageText();
+	const based = useLinkHref();
+	const apps = useDockApps();
 
 	if (apps.length === 0) return null;
 
@@ -100,6 +103,60 @@ function CollapsedAppSwitcher({ currentAppId }: { readonly currentAppId: string 
 						</Tooltip.Trigger>
 						<Tooltip.Portal>
 							<Tooltip.Positioner side="inline-end">
+								<Tooltip.Popup data-coding-tip="">{title}</Tooltip.Popup>
+							</Tooltip.Positioner>
+						</Tooltip.Portal>
+					</Tooltip.Root>
+				);
+			})}
+		</div>
+	);
+}
+
+/** Compact horizontal app switcher strip rendered at the bottom of the expanded rail (desktop + mobile). */
+export function ExpandedAppSwitcher({
+	currentAppId,
+	onNavigate,
+}: {
+	readonly currentAppId: string | undefined;
+	readonly onNavigate?: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const text = useMessageText();
+	const based = useLinkHref();
+	const apps = useDockApps();
+
+	if (apps.length === 0) return null;
+
+	return (
+		// biome-ignore lint/a11y/useSemanticElements: compact horizontal app switcher strip inside navigation rail.
+		<div aria-label={t("apps")} className="anw-rail-expanded-apps" data-anw-rail-expanded-apps="" role="group">
+			{apps.map((app) => {
+				const title = text(app.title);
+				const active = app.id === currentAppId;
+				const Icon = app.icon;
+				return (
+					<Tooltip.Root key={app.id}>
+						<Tooltip.Trigger
+							render={
+								// biome-ignore lint/a11y/useAnchorContent: tooltip trigger renders the icon inside the link.
+								<a
+									aria-current={active ? "page" : undefined}
+									aria-label={title}
+									className="anw-rail-expanded-app-btn"
+									data-active={active ? "true" : undefined}
+									data-anw-rail-app={app.id}
+									href={based(homePath([], app.id))}
+									onClick={() => onNavigate?.()}
+								/>
+							}
+						>
+							<span aria-hidden className="anw-rail-expanded-app-icon">
+								<Icon />
+							</span>
+						</Tooltip.Trigger>
+						<Tooltip.Portal>
+							<Tooltip.Positioner side="top">
 								<Tooltip.Popup data-coding-tip="">{title}</Tooltip.Popup>
 							</Tooltip.Positioner>
 						</Tooltip.Portal>

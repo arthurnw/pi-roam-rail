@@ -24,6 +24,7 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { useMemo } from "react";
+import { ExpandedAppSwitcher } from "./collapsed-dock.tsx";
 import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { type RailSortField, SORT_FIELDS } from "./rail-sort.ts";
@@ -314,6 +315,7 @@ export function UnifiedRail({
 					{activeMode === undefined ? <ArchiveSection onNavigate={onNavigate} root={root} /> : null}
 				</>
 			)}
+			<ExpandedAppSwitcher currentAppId={currentAppId} onNavigate={onNavigate} />
 			{sheet.isOpen(NEW_SHEET) && piWorkspace !== undefined ? (
 				<AddThing
 					onAdded={sheet.close}
