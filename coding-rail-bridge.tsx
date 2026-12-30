@@ -2,12 +2,13 @@
 // inside Coding's AppFrame (both desktop sidebar and mobile drawer), plus `CollapsedRailDock`
 // when Coding's desktop sidebar is collapsed.
 
+import { Drawer } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { useMessages, useNarrowViewport, usePageSlot, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import type { RailModel } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CodingSidebarCollapsed } from "./coding-slots.ts";
 import { CollapsedRailDock } from "./collapsed-dock.tsx";
 import { RailAppOverrides } from "./contract.web.ts";
@@ -24,6 +25,10 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 	const showCollapsedDock = !narrow && collapsed;
 	const [newThing, setNewThing] = useState<RailNewThingRequest | undefined>(undefined);
 	const closeNewThing = useCallback(() => setNewThing(undefined), []);
+	const drawerCloseRef = useRef<HTMLButtonElement>(null);
+	const closeCodingDrawer = useCallback(() => {
+		drawerCloseRef.current?.click();
+	}, []);
 
 	const activePath: readonly WorkspaceId[] = route.kind === "target" ? route.path : [];
 	const activeWorkspace: WorkspaceId | undefined =
@@ -53,11 +58,21 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 						currentAppId={CodingApp}
 						customOverride={override}
 						inCoding
+						onCloseDrawer={narrow ? closeCodingDrawer : undefined}
 						onNewThing={setNewThing}
 						root={model.root}
 					/>
 				)}
 			</div>
+			{narrow ? (
+				<Drawer.Close
+					aria-hidden="true"
+					className="anw-rail-sr-only"
+					ref={drawerCloseRef}
+					tabIndex={-1}
+					type="button"
+				/>
+			) : null}
 			<RailNewThingDialog onClose={closeNewThing} request={newThing} />
 		</nav>
 	);

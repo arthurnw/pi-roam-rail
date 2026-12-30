@@ -1412,7 +1412,7 @@ html[data-anw-rail-mobile-swipe] {
 	&
 		[data-coding-sidebar]:has([data-anw-rail])
 		[data-anw-rail]
-		:is(.anw-rail-sort-btn, .anw-rail-new-icon, .anw-rail-more)
+		:is(.anw-rail-sort-btn, .anw-rail-new-icon, .anw-rail-more, [data-command-menu-button])
 		svg {
 		inline-size: var(--anw-rail-icon-size);
 		block-size: var(--anw-rail-icon-size);

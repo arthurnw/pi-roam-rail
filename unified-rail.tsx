@@ -22,6 +22,7 @@ import {
 	useRegistry,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
+import { CommandMenuButton } from "@earendil-works/pi-roam/v1/web/commands";
 import { useCallback, useMemo, useState } from "react";
 import { ExpandedAppSwitcher } from "./collapsed-dock.tsx";
 import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes } from "./contract.web.ts";
@@ -191,6 +192,7 @@ export function UnifiedRail({
 	customOverride,
 	inCoding = false,
 	onNavigate,
+	onCloseDrawer,
 	onNewThing,
 }: {
 	readonly root?: WorkspaceId;
@@ -201,6 +203,8 @@ export function UnifiedRail({
 	readonly customOverride?: RailAppOverride;
 	readonly inCoding?: boolean;
 	readonly onNavigate?: () => void;
+	/** Optional mobile drawer closer for overlays like the command palette when `onNavigate` is omitted. */
+	readonly onCloseDrawer?: () => void;
 	/** Optional hoisted AddThing opener so closing an unmounting drawer does not kill the dialog. */
 	readonly onNewThing?: (request: RailNewThingRequest) => void;
 }) {
@@ -240,6 +244,7 @@ export function UnifiedRail({
 	};
 
 	const canMakeNew = newAction !== undefined;
+	const closeDrawerForMenu = onCloseDrawer ?? onNavigate;
 	const CustomAppView = customOverride?.mode === "custom" ? customOverride.component : undefined;
 
 	return (
@@ -290,6 +295,7 @@ export function UnifiedRail({
 									</button>
 								</div>
 								<div className="anw-rail-header-actions">
+									<CommandMenuButton onPress={closeDrawerForMenu} tipSide="bottom" />
 									{activeMode === undefined ? <RailSortMenu /> : null}
 									{canMakeNew ? (
 										<IconButton
@@ -322,7 +328,10 @@ export function UnifiedRail({
 										{newLabel}
 									</Button>
 								) : null}
-								<RailSortMenu />
+								<div className="anw-rail-header-actions">
+									<CommandMenuButton onPress={closeDrawerForMenu} tipSide="bottom" />
+									<RailSortMenu />
+								</div>
 							</div>
 						)}
 					</div>
