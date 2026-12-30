@@ -9,16 +9,7 @@ import { type Context, NAME_MAX, type ThingId, type WorkspaceId } from "@earendi
 import { ErrorLine, type Menu, SheetFrame, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { CommandMenuButton } from "@earendil-works/pi-roam/v1/web/commands";
 import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
-import {
-	type FormEvent,
-	type RefObject,
-	type TouchEvent,
-	useCallback,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { type FormEvent, type TouchEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "./messages.ts";
 
@@ -188,24 +179,32 @@ const FOOT_ANCHOR_SELECTORS = [
 	"[data-coding-pi-settings]",
 ] as const;
 
+function findFootInsertBefore(foot: HTMLElement): Element | null {
+	for (const selector of FOOT_ANCHOR_SELECTORS) {
+		const found: Element | null = foot.querySelector(selector);
+		if (!found) continue;
+		let child: Element = found;
+		while (child.parentElement !== null && child.parentElement !== foot) {
+			child = child.parentElement;
+		}
+		if (child.parentElement === foot) return child;
+	}
+	return null;
+}
+
 /**
  * Portals `CommandMenuButton` into the enclosing sidebar/drawer's `[data-coding-rail-foot]` row right next to
  * the Inbox button, keeping full compatibility with both Pi Roam's default `RailFootView` and `svx.look`'s
  * custom footer without conflicting over the `RailFootView` component token.
  */
-export function RailFootSearchPortal({
-	anchorRef,
-	onPress,
-}: {
-	readonly anchorRef: RefObject<HTMLElement | null>;
-	readonly onPress?: () => void;
-}) {
+export function RailFootSearchPortal({ onPress }: { readonly onPress?: () => void }) {
+	const probeRef = useRef<HTMLSpanElement>(null);
 	const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
 
 	useLayoutEffect(() => {
-		const anchor = anchorRef.current;
-		if (!anchor) return;
-		const container = anchor.closest<HTMLElement>(RAIL_HOST_SELECTOR);
+		const probe = probeRef.current;
+		if (!probe) return;
+		const container = probe.closest<HTMLElement>(RAIL_HOST_SELECTOR);
 		if (!container) return;
 
 		const host = document.createElement("span");
@@ -219,14 +218,7 @@ export function RailFootSearchPortal({
 				setSlot(null);
 				return;
 			}
-			let before: Element | null = null;
-			for (const selector of FOOT_ANCHOR_SELECTORS) {
-				const found: Element | null = foot.querySelector(selector);
-				if (found && found.parentElement === foot) {
-					before = found;
-					break;
-				}
-			}
+			const before = findFootInsertBefore(foot);
 			if (host.parentElement !== foot || host.nextElementSibling !== before) {
 				if (before !== null) foot.insertBefore(host, before);
 				else foot.appendChild(host);
@@ -243,8 +235,12 @@ export function RailFootSearchPortal({
 			host.remove();
 			setSlot(null);
 		};
-	}, [anchorRef]);
+	}, []);
 
-	if (slot === null) return null;
-	return createPortal(<CommandMenuButton onPress={onPress} tipSide="top" />, slot);
+	return (
+		<>
+			<span aria-hidden hidden ref={probeRef} />
+			{slot !== null ? createPortal(<CommandMenuButton onPress={onPress} tipSide="top" />, slot) : null}
+		</>
+	);
 }

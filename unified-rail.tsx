@@ -22,7 +22,7 @@ import {
 	useRegistry,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ExpandedAppSwitcher } from "./collapsed-dock.tsx";
 import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes } from "./contract.web.ts";
 import { messages } from "./messages.ts";
@@ -211,7 +211,6 @@ export function UnifiedRail({
 }) {
 	const { t } = useMessages(messages);
 	const text = useMessageText();
-	const bodyRef = useRef<HTMLDivElement>(null);
 	const registeredModes = useRegistry(RailModes) ?? [];
 	const piHold = useWorkspace(PI_WORKSPACE, PI_READ);
 	const piWorkspace =
@@ -250,7 +249,7 @@ export function UnifiedRail({
 	const CustomAppView = customOverride?.mode === "custom" ? customOverride.component : undefined;
 
 	return (
-		<div className="anw-rail-body" data-anw-rail-mode={effectiveModeId} ref={bodyRef}>
+		<div className="anw-rail-body" data-anw-rail-mode={effectiveModeId}>
 			{CustomAppView ? (
 				<div className="anw-rail-scroll">
 					<CustomAppView activePath={activePath} activeWorkspace={activeWorkspace} onNavigate={onNavigate} />
@@ -357,7 +356,7 @@ export function UnifiedRail({
 				</>
 			)}
 			<ExpandedAppSwitcher currentAppId={currentAppId} onNavigate={onNavigate} />
-			<RailFootSearchPortal anchorRef={bodyRef} onPress={closeDrawerForMenu} />
+			<RailFootSearchPortal onPress={closeDrawerForMenu} />
 			<RailNewThingDialog onClose={closeLocalNewThing} request={localNewThing} />
 		</div>
 	);
