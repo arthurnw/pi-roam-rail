@@ -42,15 +42,17 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 				<CollapsedRailDock activePath={activePath} activeWorkspace={activeWorkspace} currentAppId={CodingApp} />
 			) : null}
 			<div className="anw-rail-expanded-host" data-hidden={showCollapsedDock ? "" : undefined}>
-				<UnifiedRail
-					activePath={activePath}
-					activeThing={activeThing}
-					activeWorkspace={activeWorkspace}
-					currentAppId={CodingApp}
-					customOverride={override}
-					inCoding
-					root={model.root}
-				/>
+				{showCollapsedDock ? null : (
+					<UnifiedRail
+						activePath={activePath}
+						activeThing={activeThing}
+						activeWorkspace={activeWorkspace}
+						currentAppId={CodingApp}
+						customOverride={override}
+						inCoding
+						root={model.root}
+					/>
+				)}
 			</div>
 		</nav>
 	);

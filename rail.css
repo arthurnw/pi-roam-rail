@@ -78,7 +78,7 @@ main[data-anw-rail-mobile-swipe] {
 	touch-action: pan-y pinch-zoom;
 }
 
-:root:has(main[data-anw-rail-mobile-swipe]) {
+html[data-anw-rail-mobile-swipe] {
 	overscroll-behavior-x: none;
 }
 

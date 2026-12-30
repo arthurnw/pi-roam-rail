@@ -54,18 +54,23 @@ function createStorageStore<T>(key: string, read: () => T, write: (value: T) => 
 		for (const fn of listeners) fn();
 	};
 
+	const onStorage = (event: StorageEvent) => {
+		if (event.key !== key) return;
+		cached = read();
+		initialized = true;
+		for (const fn of listeners) fn();
+	};
+
 	const subscribe = (onChange: Listener): (() => void) => {
+		if (listeners.size === 0 && typeof window !== "undefined") {
+			window.addEventListener("storage", onStorage);
+		}
 		listeners.add(onChange);
-		const onStorage = (event: StorageEvent) => {
-			if (event.key !== key) return;
-			cached = read();
-			initialized = true;
-			onChange();
-		};
-		if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
 		return () => {
 			listeners.delete(onChange);
-			if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
+			if (listeners.size === 0 && typeof window !== "undefined") {
+				window.removeEventListener("storage", onStorage);
+			}
 		};
 	};
 

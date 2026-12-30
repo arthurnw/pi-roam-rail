@@ -162,6 +162,9 @@ function useManualReorderDrag(
 	const suppressClick = useRef(false);
 	const onReorderRef = useRef(onReorder);
 	onReorderRef.current = onReorder;
+	const activeCleanupRef = useRef<(() => void) | null>(null);
+
+	useEffect(() => () => activeCleanupRef.current?.(), []);
 
 	const start = useCallback(
 		(payload: DragPayload) => (down: ReactPointerEvent<HTMLElement>) => {
@@ -170,9 +173,13 @@ function useManualReorderDrag(
 			const targetEl = down.target as HTMLElement | null;
 			if (targetEl?.closest("button, [data-anw-rail-more], .anw-rail-fold")) return;
 
+			activeCleanupRef.current?.();
 			suppressClick.current = false;
 			const origin = { x: down.clientX, y: down.clientY };
 			let started = false;
+			let rafId: number | undefined;
+			let latestX = origin.x;
+			let latestY = origin.y;
 
 			const findDropTarget = (x: number, y: number): DropTarget | null => {
 				const element = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-rail-item]");
@@ -187,21 +194,45 @@ function useManualReorderDrag(
 			};
 
 			const finish = () => {
+				if (rafId !== undefined) {
+					cancelAnimationFrame(rafId);
+					rafId = undefined;
+				}
 				window.removeEventListener("pointermove", move);
 				window.removeEventListener("pointerup", up);
 				window.removeEventListener("pointercancel", finish);
 				window.removeEventListener("keydown", onKeyDown);
+				if (activeCleanupRef.current === finish) activeCleanupRef.current = null;
 				setDrag(null);
 				setDropTarget(null);
 			};
 
 			const move = (event: PointerEvent) => {
-				if (!started && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < DRAG_THRESHOLD_PX) {
+				latestX = event.clientX;
+				latestY = event.clientY;
+				if (!started && Math.hypot(latestX - origin.x, latestY - origin.y) < DRAG_THRESHOLD_PX) {
 					return;
 				}
 				started = true;
-				setDrag({ payload, x: event.clientX, y: event.clientY });
-				setDropTarget(findDropTarget(event.clientX, event.clientY));
+				if (rafId !== undefined) return;
+				rafId = requestAnimationFrame(() => {
+					rafId = undefined;
+					setDrag({ payload, x: latestX, y: latestY });
+					const nextTarget = findDropTarget(latestX, latestY);
+					setDropTarget((prev) => {
+						if (prev === null && nextTarget === null) return prev;
+						if (
+							prev !== null &&
+							nextTarget !== null &&
+							prev.parentId === nextTarget.parentId &&
+							prev.targetId === nextTarget.targetId &&
+							prev.edge === nextTarget.edge
+						) {
+							return prev;
+						}
+						return nextTarget;
+					});
+				});
 			};
 
 			const up = (event: PointerEvent) => {
@@ -224,6 +255,7 @@ function useManualReorderDrag(
 				if (event.key === "Escape") finish();
 			};
 
+			activeCleanupRef.current = finish;
 			window.addEventListener("pointermove", move);
 			window.addEventListener("pointerup", up);
 			window.addEventListener("pointercancel", finish);
@@ -938,13 +970,14 @@ function TreeNode({
 	const longPressOrigin = useRef<{ x: number; y: number } | null>(null);
 	const longPressFired = useRef(false);
 
-	const clearLongPress = () => {
+	const clearLongPress = useCallback(() => {
 		if (longPressTimer.current !== null) {
 			clearTimeout(longPressTimer.current);
 			longPressTimer.current = null;
 		}
 		longPressOrigin.current = null;
-	};
+	}, []);
+	useEffect(() => clearLongPress, [clearLongPress]);
 
 	const onTouchStart = (event: TouchEvent<HTMLElement>) => {
 		if (event.touches.length !== 1) return;

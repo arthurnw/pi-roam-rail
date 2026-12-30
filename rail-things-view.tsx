@@ -618,6 +618,16 @@ const ThingRowItem = memo(function ThingRowItem({
 		}
 		longPressOrigin.current = null;
 	};
+	useEffect(
+		() => () => {
+			if (longPressTimer.current !== null) {
+				clearTimeout(longPressTimer.current);
+				longPressTimer.current = null;
+			}
+			longPressOrigin.current = null;
+		},
+		[],
+	);
 
 	const onTouchStart = (event: TouchEvent<HTMLElement>) => {
 		if (event.touches.length !== 1) return;

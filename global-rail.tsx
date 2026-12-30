@@ -160,10 +160,12 @@ function DesktopRailSidebar({
 	const activeWidth = draggedWidth ?? storedWidth ?? undefined;
 
 	// Track the laid-out width for the splitter's ARIA value (including default and CSS-clamped widths).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: re-measure laid-out width when activeWidth changes.
 	useLayoutEffect(() => {
+		if (collapsed) return;
 		const element = sidebarRef.current;
 		if (element !== null) setMeasuredWidth(Math.round(element.getBoundingClientRect().width));
-	});
+	}, [collapsed, activeWidth]);
 
 	// Shift pi.chrome's <main> cleanly beside the fixed sidebar using the exact same CSS clamp as the shell.
 	useLayoutEffect(() => {
@@ -179,25 +181,45 @@ function DesktopRailSidebar({
 	const frame = useMemo((): RailFootModel["frame"] => ({ kind: "sidebar", collapsed }), [collapsed]);
 	const footModel = useRailFootModel(frame);
 
+	const dragCleanupRef = useRef<(() => void) | null>(null);
+	useEffect(() => () => dragCleanupRef.current?.(), []);
+
 	const onSplitterPointerDown = useCallback(
 		(event: PointerEvent<HTMLElement>) => {
 			const element = sidebarRef.current;
 			if (event.button !== 0 || element === null) return;
 			event.preventDefault();
+			dragCleanupRef.current?.();
 			const handle = event.currentTarget;
 			handle.setPointerCapture(event.pointerId);
 			const from = event.clientX;
 			const start = element.getBoundingClientRect().width;
-			const onMove = (moved: globalThis.PointerEvent) => {
-				setDraggedWidth(clampDesktopWidth(start + (moved.clientX - from)));
-			};
-			const onEnd = (ended: globalThis.PointerEvent) => {
+			let rafId: number | undefined;
+			let latestClientX = from;
+			const cleanup = () => {
+				if (rafId !== undefined) {
+					cancelAnimationFrame(rafId);
+					rafId = undefined;
+				}
 				handle.removeEventListener("pointermove", onMove);
 				handle.removeEventListener("pointerup", onEnd);
 				handle.removeEventListener("pointercancel", onEnd);
+				if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
+			};
+			const onMove = (moved: globalThis.PointerEvent) => {
+				latestClientX = moved.clientX;
+				if (rafId !== undefined) return;
+				rafId = requestAnimationFrame(() => {
+					rafId = undefined;
+					setDraggedWidth(clampDesktopWidth(start + (latestClientX - from)));
+				});
+			};
+			const onEnd = (ended: globalThis.PointerEvent) => {
+				cleanup();
 				setStoredWidth(clampDesktopWidth(start + (ended.clientX - from)));
 				setDraggedWidth(undefined);
 			};
+			dragCleanupRef.current = cleanup;
 			handle.addEventListener("pointermove", onMove);
 			handle.addEventListener("pointerup", onEnd);
 			handle.addEventListener("pointercancel", onEnd);
@@ -267,13 +289,15 @@ function DesktopRailSidebar({
 				) : null}
 				<div className="anw-rail-desktop-content">
 					<nav aria-label={t("rail")} className="anw-rail-nav" data-anw-rail="" data-coding-rail={PI_WORKSPACE}>
-						<UnifiedRail
-							activePath={activePath}
-							activeThing={activeThing}
-							activeWorkspace={activeWorkspace}
-							currentAppId={currentAppId}
-							customOverride={customOverride}
-						/>
+						{collapsed ? null : (
+							<UnifiedRail
+								activePath={activePath}
+								activeThing={activeThing}
+								activeWorkspace={activeWorkspace}
+								currentAppId={currentAppId}
+								customOverride={customOverride}
+							/>
+						)}
 					</nav>
 				</div>
 				<Sidebar.Footer>
@@ -326,7 +350,9 @@ function MobileRailDrawer({
 
 	const mainRef = useRef<HTMLElement | null>(null);
 	useEffect(() => {
+		const root = document.documentElement;
 		if (!active) {
+			root.removeAttribute("data-anw-rail-mobile-swipe");
 			mainRef.current?.removeAttribute("data-anw-rail-mobile-swipe");
 			mainRef.current = null;
 			return;
@@ -337,7 +363,10 @@ function MobileRailDrawer({
 				mainRef.current.removeAttribute("data-anw-rail-mobile-swipe");
 			}
 			mainRef.current = el;
-			if (el) el.setAttribute("data-anw-rail-mobile-swipe", "");
+			if (el) {
+				el.setAttribute("data-anw-rail-mobile-swipe", "");
+				root.setAttribute("data-anw-rail-mobile-swipe", "");
+			}
 			return el !== null;
 		};
 		let observer: MutationObserver | undefined;
@@ -349,6 +378,7 @@ function MobileRailDrawer({
 		}
 		return () => {
 			observer?.disconnect();
+			root.removeAttribute("data-anw-rail-mobile-swipe");
 			mainRef.current?.removeAttribute("data-anw-rail-mobile-swipe");
 			mainRef.current = null;
 		};
@@ -424,14 +454,16 @@ function MobileRailDrawer({
 								data-anw-rail=""
 								data-coding-rail={PI_WORKSPACE}
 							>
-								<UnifiedRail
-									activePath={activePath}
-									activeThing={activeThing}
-									activeWorkspace={activeWorkspace}
-									currentAppId={currentAppId}
-									customOverride={customOverride}
-									onNavigate={closeDrawer}
-								/>
+								{opening ? (
+									<UnifiedRail
+										activePath={activePath}
+										activeThing={activeThing}
+										activeWorkspace={activeWorkspace}
+										currentAppId={currentAppId}
+										customOverride={customOverride}
+										onNavigate={closeDrawer}
+									/>
+								) : null}
 							</nav>
 							<RailFootView model={footModel} />
 						</Drawer.Popup>
