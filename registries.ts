@@ -35,57 +35,54 @@ export function composeRowCustomizers(
 	table: RegistryTable<readonly RailRowCustomizer[]>,
 	{ report }: ComposeContext,
 ): ReadonlyMap<KindName, RailRowCustomizer> {
-	const byKind = new Map<KindName, { readonly entry: RailRowCustomizer; readonly plugin: string }>();
-	for (const { value, plugin } of table) {
-		for (const entry of value) {
-			const taken = byKind.get(entry.kind);
-			if (taken === undefined) byKind.set(entry.kind, { entry, plugin });
-			else
-				report({
-					message: `rail row customizer for "${entry.kind}" is contributed twice`,
-					plugins: [taken.plugin, plugin],
-				});
-		}
-	}
-	return new Map([...byKind].map(([kind, { entry }]) => [kind, entry]));
+	return mapByKey(
+		table,
+		(entry) => entry.kind,
+		(kind) => `rail row customizer for "${kind}" is contributed twice`,
+		report,
+	);
 }
 
 export function composeAppOverrides(
 	table: RegistryTable<readonly RailAppOverride[]>,
 	{ report }: ComposeContext,
 ): ReadonlyMap<string, RailAppOverride> {
-	const byApp = new Map<string, { readonly entry: RailAppOverride; readonly plugin: string }>();
-	for (const { value, plugin } of table) {
-		for (const entry of value) {
-			const taken = byApp.get(entry.app);
-			if (taken === undefined) byApp.set(entry.app, { entry, plugin });
-			else
-				report({
-					message: `rail app override for "${entry.app}" is contributed twice`,
-					plugins: [taken.plugin, plugin],
-				});
-		}
-	}
-	return new Map([...byApp].map(([app, { entry }]) => [app, entry]));
+	return mapByKey(
+		table,
+		(entry) => entry.app,
+		(app) => `rail app override for "${app}" is contributed twice`,
+		report,
+	);
 }
 
 export function composeAppOpeners(
 	table: RegistryTable<readonly RailAppOpener[]>,
 	{ report }: ComposeContext,
 ): ReadonlyMap<ViewId, RailAppOpener> {
-	const byApp = new Map<ViewId, { readonly entry: RailAppOpener; readonly plugin: string }>();
+	return mapByKey(
+		table,
+		(entry) => entry.app,
+		(app) => `rail app opener for "${app}" is contributed twice`,
+		report,
+	);
+}
+
+function mapByKey<T, K extends string>(
+	table: RegistryTable<readonly T[]>,
+	keyOf: (entry: T) => K,
+	duplicateMessage: (key: K) => string,
+	report: ComposeContext["report"],
+): ReadonlyMap<K, T> {
+	const byKey = new Map<K, { readonly entry: T; readonly plugin: string }>();
 	for (const { value, plugin } of table) {
 		for (const entry of value) {
-			const taken = byApp.get(entry.app);
-			if (taken === undefined) byApp.set(entry.app, { entry, plugin });
-			else
-				report({
-					message: `rail app opener for "${entry.app}" is contributed twice`,
-					plugins: [taken.plugin, plugin],
-				});
+			const key = keyOf(entry);
+			const taken = byKey.get(key);
+			if (taken === undefined) byKey.set(key, { entry, plugin });
+			else report({ message: duplicateMessage(key), plugins: [taken.plugin, plugin] });
 		}
 	}
-	return new Map([...byApp].map(([app, { entry }]) => [app, entry]));
+	return new Map([...byKey].map(([key, { entry }]) => [key, entry]));
 }
 
 function orderedByKey<T extends { readonly order: number }>(

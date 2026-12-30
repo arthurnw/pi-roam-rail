@@ -459,6 +459,23 @@ html[data-anw-rail-mobile-swipe] {
 	block-size: var(--anw-rail-icon-size);
 }
 
+.anw-rail-foot-search {
+	display: contents;
+}
+
+/* Match svx.look's quiet 1.75rem footer icon buttons when its account footer is active. */
+[data-coding-rail-foot]:has([data-account]) [data-anw-rail-foot-search] > button {
+	flex: none;
+	inline-size: 1.75rem;
+	block-size: 1.75rem;
+	padding: 0;
+	color: var(--look-quiet, var(--semantic-color-icon-secondary));
+}
+
+[data-coding-rail-foot]:has([data-account]) [data-anw-rail-foot-search] > button:hover {
+	color: var(--semantic-color-text-primary);
+}
+
 .anw-rail-desktop-sidebar:not([data-collapsed]) [data-coding-rail-collapse] {
 	margin-inline-start: calc(var(--semantic-dimension-space-gap-medium) - var(--semantic-dimension-space-gap-small));
 	margin-inline-end: auto;

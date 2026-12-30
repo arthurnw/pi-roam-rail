@@ -4,34 +4,23 @@
 // - Renders session-local things under expanded sessions in `all` mode
 // - Only calls `useManagedThings` when mounted (never in `none` mode or for collapsed parents)
 
-import { Button, IconButton, Input } from "@earendil-works/elanor-react";
+import { IconButton } from "@earendil-works/elanor-react";
 import {
 	type Context,
 	type KindName,
-	NAME_MAX,
 	type ThingId,
 	thingsMessages,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import {
-	ActionRow,
 	ConfirmSheet,
 	ContextMenu,
-	DeleteIcon,
-	EditIcon,
 	ErrorLine,
 	KeyboardArrowDownIcon,
 	Menu,
 	MoreHorizIcon,
 	MoveDialog,
-	MoveUpIcon,
-	OpenInNewIcon,
-	RowList,
-	RowSheet,
-	SettingsIcon,
-	SheetFrame,
 	SubdirectoryArrowRightIcon,
-	useAction,
 	useKindGrouping,
 	useKindIcon,
 	useLinks,
@@ -41,26 +30,23 @@ import {
 	useNarrowViewport,
 	usePopup,
 	useWorkspace,
-	VisibilityIcon,
 	VisibilityOffIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import {
 	type ComponentType,
 	type CSSProperties,
-	type FormEvent,
 	type MouseEvent,
 	memo,
 	type ReactNode,
-	type TouchEvent,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
-	useRef,
 	useState,
 } from "react";
 import type { RailThings } from "./coding-slots.ts";
 import { messages } from "./messages.ts";
+import { type EntityDialog, RenameDialog, useLongPress } from "./rail-shared-ui.tsx";
 import type { WorkspaceFolds } from "./rail-state.ts";
+import { ThingMenuContent, ThingMenuSheet } from "./rail-thing-menu.tsx";
 import {
 	type ClassifiedLevelThings,
 	type ClassifiedThingGroup,
@@ -68,16 +54,13 @@ import {
 	classifyLevelThings,
 	hasVisibleLevelThings,
 	resolveThingManagementPermissions,
+	SETTINGS_FACE,
 	type ThingLevelKind,
-	type ThingManagementPermissions,
 	thingDestinationOf,
 	thingHrefOf,
 } from "./rail-things.ts";
 
 const INFO_READ = ["info"] as const;
-const SETTINGS_FACE = { kind: "settings" } as const;
-const LONG_PRESS_MS = 500;
-const LONG_PRESS_MOVE_PX = 10;
 
 type LevelThingsState =
 	| { readonly kind: "loading" }
@@ -520,8 +503,6 @@ function ThingGroupItem({
 	);
 }
 
-type ThingDialog = { readonly kind: "rename" } | { readonly kind: "move" } | { readonly kind: "delete" };
-
 const ThingRowItem = memo(function ThingRowItem({
 	row,
 	depth,
@@ -549,7 +530,7 @@ const ThingRowItem = memo(function ThingRowItem({
 	const menuPopup = usePopup();
 	const contextPopup = usePopup();
 	const [sheetOpen, setSheetOpen] = useState(false);
-	const [activeDialog, setActiveDialog] = useState<ThingDialog | undefined>(undefined);
+	const [activeDialog, setActiveDialog] = useState<EntityDialog | undefined>(undefined);
 
 	const menuHeld = menuPopup.open || contextPopup.open || sheetOpen || activeDialog !== undefined;
 	const ownHold = useWorkspace(menuHeld ? row.workspace : undefined, INFO_READ);
@@ -606,57 +587,15 @@ const ThingRowItem = memo(function ThingRowItem({
 		links.open({ kind: "thing", workspace: row.workspace, thing: row.thing }, SETTINGS_FACE);
 	};
 
-	// Long-press on touch opens the row sheet without triggering navigation.
-	const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const longPressOrigin = useRef<{ x: number; y: number } | null>(null);
-	const longPressFired = useRef(false);
-
-	const clearLongPress = () => {
-		if (longPressTimer.current !== null) {
-			clearTimeout(longPressTimer.current);
-			longPressTimer.current = null;
-		}
-		longPressOrigin.current = null;
-	};
-	useEffect(
-		() => () => {
-			if (longPressTimer.current !== null) {
-				clearTimeout(longPressTimer.current);
-				longPressTimer.current = null;
-			}
-			longPressOrigin.current = null;
-		},
-		[],
-	);
-
-	const onTouchStart = (event: TouchEvent<HTMLElement>) => {
-		if (event.touches.length !== 1) return;
-		const touch = event.touches[0]!;
-		longPressFired.current = false;
-		longPressOrigin.current = { x: touch.clientX, y: touch.clientY };
-		longPressTimer.current = setTimeout(() => {
-			longPressTimer.current = null;
-			longPressFired.current = true;
+	const longPress = useLongPress({
+		onLongPress: () => {
 			if (narrow) setSheetOpen(true);
 			else menuPopup.onOpenChange(true);
-		}, LONG_PRESS_MS);
-	};
-
-	const onTouchMove = (event: TouchEvent<HTMLElement>) => {
-		const origin = longPressOrigin.current;
-		if (!origin || event.touches.length !== 1) return;
-		const touch = event.touches[0]!;
-		if (
-			Math.abs(touch.clientX - origin.x) > LONG_PRESS_MOVE_PX ||
-			Math.abs(touch.clientY - origin.y) > LONG_PRESS_MOVE_PX
-		) {
-			clearLongPress();
-		}
-	};
+		},
+	});
 
 	const onLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
-		if (longPressFired.current) {
-			longPressFired.current = false;
+		if (longPress.consumeFired()) {
 			event.preventDefault();
 			return;
 		}
@@ -759,10 +698,10 @@ const ThingRowItem = memo(function ThingRowItem({
 						className={rowClassName}
 						data-active={active ? "true" : undefined}
 						data-anw-rail-thing-kind={row.thingKind}
-						onTouchCancel={clearLongPress}
-						onTouchEnd={clearLongPress}
-						onTouchMove={onTouchMove}
-						onTouchStart={onTouchStart}
+						onTouchCancel={longPress.clear}
+						onTouchEnd={longPress.clear}
+						onTouchMove={longPress.onTouchMove}
+						onTouchStart={longPress.onTouchStart}
 						style={{ "--rail-depth": depth } as CSSProperties}
 					>
 						{rowInner}
@@ -784,10 +723,10 @@ const ThingRowItem = memo(function ThingRowItem({
 								className={rowClassName}
 								data-active={active ? "true" : undefined}
 								data-anw-rail-thing-kind={row.thingKind}
-								onTouchCancel={clearLongPress}
-								onTouchEnd={clearLongPress}
-								onTouchMove={onTouchMove}
-								onTouchStart={onTouchStart}
+								onTouchCancel={longPress.clear}
+								onTouchEnd={longPress.clear}
+								onTouchMove={longPress.onTouchMove}
+								onTouchStart={longPress.onTouchStart}
 								style={{ "--rail-depth": depth } as CSSProperties}
 							/>
 						}
@@ -808,11 +747,7 @@ const ThingRowItem = memo(function ThingRowItem({
 				</ContextMenu.Root>
 			)}
 			{activeDialog?.kind === "rename" && renameThing !== undefined ? (
-				<RenameThingDialog
-					initialName={row.name}
-					onClose={() => setActiveDialog(undefined)}
-					onRename={renameThing}
-				/>
+				<RenameDialog initialName={row.name} onClose={() => setActiveDialog(undefined)} onRename={renameThing} />
 			) : null}
 			{activeDialog?.kind === "move" && permissions.canMove ? (
 				<MoveDialog
@@ -847,267 +782,5 @@ function ThingOriginName({ from, hasPrefix }: { readonly from: WorkspaceId; read
 			{hasPrefix ? " · " : null}
 			<span data-coding-thing-from={from}>{names.place(kind, name)}</span>
 		</>
-	);
-}
-
-type ThingMenuParts = Pick<typeof Menu, "Item" | "Separator">;
-
-type SharedThingMenuProps = {
-	readonly row: ClassifiedThingRow;
-	readonly permissions: ThingManagementPermissions;
-	readonly onOpen: () => void;
-	readonly onOpenSettings: () => void;
-	readonly onRename: ((name: string, ctx: Context) => Promise<void>) | undefined;
-	readonly onToggleHidden: ((ctx: Context) => Promise<void>) | undefined;
-	readonly onOpenDialog: (dialog: ThingDialog) => void;
-};
-
-function ThingMenuContent({
-	parts,
-	onCloseMenu,
-	row,
-	permissions,
-	onOpen,
-	onOpenSettings,
-	onToggleHidden,
-	onOpenDialog,
-}: SharedThingMenuProps & {
-	readonly parts: ThingMenuParts;
-	readonly onCloseMenu: () => void;
-}) {
-	const { t } = useMessages(messages);
-	const hideAction = useAction();
-	const shownRef = useRef(false);
-	useEffect(() => {
-		shownRef.current = true;
-		return () => {
-			shownRef.current = false;
-		};
-	}, []);
-
-	const { Item, Separator } = parts;
-	const canToggleVisibility = (permissions.canHide || permissions.canShow) && onToggleHidden !== undefined;
-
-	return (
-		<>
-			<ErrorLine text={hideAction.error} />
-			<Item icon={<OpenInNewIcon />} key="anw.rail.thing.open" onClick={onOpen}>
-				{t("open")}
-			</Item>
-			<Item icon={<SettingsIcon />} key="anw.rail.thing.settings" onClick={onOpenSettings}>
-				{t("openSettings")}
-			</Item>
-			{permissions.canRename || permissions.canMove || canToggleVisibility ? <Separator /> : null}
-			{permissions.canRename ? (
-				<Item
-					closeOnClick
-					icon={<EditIcon />}
-					key="anw.rail.thing.rename"
-					onClick={() => onOpenDialog({ kind: "rename" })}
-				>
-					{t("rename")}
-				</Item>
-			) : null}
-			{permissions.canMove ? (
-				<Item
-					closeOnClick
-					icon={<MoveUpIcon />}
-					key="anw.rail.thing.move"
-					onClick={() => onOpenDialog({ kind: "move" })}
-				>
-					{t("move")}
-				</Item>
-			) : null}
-			{canToggleVisibility ? (
-				<Item
-					closeOnClick={false}
-					disabled={hideAction.pending}
-					icon={row.hidden ? <VisibilityIcon /> : <VisibilityOffIcon />}
-					key="anw.rail.thing.hide"
-					onClick={() => {
-						void hideAction.run(onToggleHidden).then((result) => {
-							if (result.kind === "done" && shownRef.current) onCloseMenu();
-						});
-					}}
-				>
-					{row.hidden ? t("showThing") : t("hideThing")}
-				</Item>
-			) : null}
-			{permissions.canDelete ? (
-				<>
-					<Separator />
-					<Item
-						className="anw-rail-menu-danger"
-						closeOnClick
-						icon={<DeleteIcon />}
-						key="anw.rail.thing.delete"
-						onClick={() => onOpenDialog({ kind: "delete" })}
-					>
-						{t("delete")}
-					</Item>
-				</>
-			) : null}
-		</>
-	);
-}
-
-function ThingMenuSheet({
-	Icon,
-	line,
-	onClose,
-	row,
-	permissions,
-	onOpen,
-	onOpenSettings,
-	onRename,
-	onToggleHidden,
-	onOpenDialog,
-}: SharedThingMenuProps & {
-	readonly Icon: ComponentType;
-	readonly line: string | null;
-	readonly onClose: () => void;
-}) {
-	const { t } = useMessages(messages);
-	const hideAction = useAction();
-	const pendingDialog = useRef<ThingDialog | undefined>(undefined);
-
-	const handleClose = () => {
-		onClose();
-		const next = pendingDialog.current;
-		pendingDialog.current = undefined;
-		if (next !== undefined) onOpenDialog(next);
-	};
-
-	const canToggleVisibility = (permissions.canHide || permissions.canShow) && onToggleHidden !== undefined;
-
-	return (
-		<RowSheet Icon={Icon} line={line} onClose={handleClose} onRename={onRename} title={row.name}>
-			{({ close, rename }) => (
-				<>
-					<ErrorLine text={hideAction.error} />
-					<RowList>
-						<ActionRow
-							Icon={OpenInNewIcon}
-							label={t("open")}
-							onChoose={() => {
-								close();
-								onOpen();
-							}}
-							plain
-						/>
-						<ActionRow
-							Icon={SettingsIcon}
-							label={t("openSettings")}
-							onChoose={() => {
-								close();
-								onOpenSettings();
-							}}
-							plain
-						/>
-						{permissions.canRename ? (
-							<ActionRow Icon={EditIcon} label={t("rename")} onChoose={rename} plain />
-						) : null}
-						{permissions.canMove ? (
-							<ActionRow
-								Icon={MoveUpIcon}
-								label={t("move")}
-								onChoose={() => {
-									pendingDialog.current = { kind: "move" };
-									close();
-								}}
-								plain
-							/>
-						) : null}
-						{canToggleVisibility ? (
-							<ActionRow
-								disabled={hideAction.pending}
-								Icon={row.hidden ? VisibilityIcon : VisibilityOffIcon}
-								label={row.hidden ? t("showThing") : t("hideThing")}
-								onChoose={() => {
-									void hideAction.run(onToggleHidden).then((result) => {
-										if (result.kind === "done") close();
-									});
-								}}
-								plain
-							/>
-						) : null}
-					</RowList>
-					{permissions.canDelete ? (
-						<RowList>
-							<ActionRow
-								danger
-								Icon={DeleteIcon}
-								label={t("delete")}
-								onChoose={() => {
-									pendingDialog.current = { kind: "delete" };
-									close();
-								}}
-							/>
-						</RowList>
-					) : null}
-				</>
-			)}
-		</RowSheet>
-	);
-}
-
-function RenameThingDialog({
-	initialName,
-	onRename,
-	onClose,
-}: {
-	readonly initialName: string;
-	readonly onRename: (name: string, ctx: Context) => Promise<void>;
-	readonly onClose: () => void;
-}) {
-	const { t } = useMessages(messages);
-	const action = useAction();
-	const [draft, setDraft] = useState(initialName);
-	const inputRef = useRef<HTMLInputElement>(null);
-
-	useLayoutEffect(() => {
-		inputRef.current?.focus();
-		inputRef.current?.select();
-	}, []);
-
-	const trimmed = draft.trim();
-	const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		if (action.pending || trimmed === "") return;
-		if (trimmed === initialName.trim()) {
-			onClose();
-			return;
-		}
-		void action
-			.run((ctx) => onRename(trimmed, ctx))
-			.then((result) => {
-				if (result.kind === "done") onClose();
-			});
-	};
-
-	return (
-		<SheetFrame onClose={onClose} title={t("renameTitle", initialName)}>
-			<form className="anw-rail-rename-form" onSubmit={onSubmit}>
-				<Input
-					aria-label={t("rename")}
-					autoComplete="off"
-					maxLength={NAME_MAX}
-					onValueChange={setDraft}
-					placeholder={t("renamePlaceholder")}
-					readOnly={action.pending}
-					ref={inputRef}
-					value={draft}
-				/>
-				<ErrorLine text={action.error} />
-				<div className="anw-rail-rename-actions">
-					<Button disabled={action.pending} hierarchy="secondary" onClick={onClose} type="button">
-						{t("cancel")}
-					</Button>
-					<Button disabled={action.pending || trimmed === ""} type="submit">
-						{t("save")}
-					</Button>
-				</div>
-			</form>
-		</SheetFrame>
 	);
 }

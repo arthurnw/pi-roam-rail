@@ -22,11 +22,12 @@ import {
 	useRegistry,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
-import { CommandMenuButton } from "@earendil-works/pi-roam/v1/web/commands";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ExpandedAppSwitcher } from "./collapsed-dock.tsx";
 import { ALL_RAIL_MODE_ID, type RailAppOverride, type RailModeEntry, RailModes } from "./contract.web.ts";
 import { messages } from "./messages.ts";
+import { ArchiveSection } from "./rail-archive.tsx";
+import { RailFootSearchPortal } from "./rail-shared-ui.tsx";
 import { type RailSortField, SORT_FIELDS } from "./rail-sort.ts";
 import {
 	dispatchRailNewAction,
@@ -36,7 +37,7 @@ import {
 	useRailMode,
 	useRailSort,
 } from "./rail-state.ts";
-import { AllWorkspacesTree, ArchiveSection } from "./rail-tree.tsx";
+import { AllWorkspacesTree } from "./rail-tree.tsx";
 
 const PI_READ = ["info"] as const;
 
@@ -210,6 +211,7 @@ export function UnifiedRail({
 }) {
 	const { t } = useMessages(messages);
 	const text = useMessageText();
+	const bodyRef = useRef<HTMLDivElement>(null);
 	const registeredModes = useRegistry(RailModes) ?? [];
 	const piHold = useWorkspace(PI_WORKSPACE, PI_READ);
 	const piWorkspace =
@@ -248,7 +250,7 @@ export function UnifiedRail({
 	const CustomAppView = customOverride?.mode === "custom" ? customOverride.component : undefined;
 
 	return (
-		<div className="anw-rail-body" data-anw-rail-mode={effectiveModeId}>
+		<div className="anw-rail-body" data-anw-rail-mode={effectiveModeId} ref={bodyRef}>
 			{CustomAppView ? (
 				<div className="anw-rail-scroll">
 					<CustomAppView activePath={activePath} activeWorkspace={activeWorkspace} onNavigate={onNavigate} />
@@ -295,7 +297,6 @@ export function UnifiedRail({
 									</button>
 								</div>
 								<div className="anw-rail-header-actions">
-									<CommandMenuButton onPress={closeDrawerForMenu} tipSide="bottom" />
 									{activeMode === undefined ? <RailSortMenu /> : null}
 									{canMakeNew ? (
 										<IconButton
@@ -329,7 +330,6 @@ export function UnifiedRail({
 									</Button>
 								) : null}
 								<div className="anw-rail-header-actions">
-									<CommandMenuButton onPress={closeDrawerForMenu} tipSide="bottom" />
 									<RailSortMenu />
 								</div>
 							</div>
@@ -357,6 +357,7 @@ export function UnifiedRail({
 				</>
 			)}
 			<ExpandedAppSwitcher currentAppId={currentAppId} onNavigate={onNavigate} />
+			<RailFootSearchPortal anchorRef={bodyRef} onPress={closeDrawerForMenu} />
 			<RailNewThingDialog onClose={closeLocalNewThing} request={localNewThing} />
 		</div>
 	);

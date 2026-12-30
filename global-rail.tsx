@@ -3,7 +3,7 @@
 // when an app opts out via `RailAppOverrides`, or on bare/loading screens.
 
 import { Drawer, IconButton, Sidebar, Stack, Tooltip } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import {
 	AddIcon,
@@ -23,7 +23,7 @@ import {
 import { TitleBarItem, usePhoneNavigation, useSharedPhoneBar } from "@earendil-works/pi-roam/v1/web/chrome";
 import { type RailFootModel, RailFootView, useDrawerSwipe } from "@earendil-works/pi-roam/v1/web/coding";
 import { CommandMenuButton } from "@earendil-works/pi-roam/v1/web/commands";
-import { useDrawnPage, useModalRouteView, useRoute } from "@earendil-works/pi-roam/v1/web/kit";
+import { useDrawnPage, useModalRouteView } from "@earendil-works/pi-roam/v1/web/kit";
 import {
 	type CSSProperties,
 	type KeyboardEvent,
@@ -41,12 +41,13 @@ import { CollapsedRailDock } from "./collapsed-dock.tsx";
 import { type RailAppOverride, RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { railPlugin } from "./plugin.ts";
+import { useActiveTarget } from "./rail-shared-ui.tsx";
 import { clampDesktopWidth, DEFAULT_DESKTOP_WIDTH, formatDesktopOffset, MIN_DESKTOP_WIDTH } from "./rail-state.ts";
+import { SETTINGS_FACE } from "./rail-things.ts";
 import { RailNewThingDialog, type RailNewThingRequest, UnifiedRail } from "./unified-rail.tsx";
 import { useWaitingCount } from "./waiting-count.ts";
 
 const INFO = ["info"] as const;
-const SETTINGS_FACE = { kind: "settings" } as const;
 const KEY_STEP = 16;
 
 /** Explicit user dismissal reasons accepted from Base UI's Drawer.Root onOpenChange. */
@@ -77,18 +78,6 @@ export function GlobalRailHold() {
 	if (!active) return null;
 
 	return <DesktopRailSidebar currentAppId={currentAppId} customOverride={override} />;
-}
-
-function useActiveTarget() {
-	const route = useRoute();
-	const activePath: readonly WorkspaceId[] = route.kind === "target" ? route.path : [];
-	const activeWorkspace: WorkspaceId | undefined =
-		route.kind === "target" && (route.target.kind === "workspace" || route.target.kind === "thing")
-			? route.target.workspace
-			: undefined;
-	const activeThing: ThingId | undefined =
-		route.kind === "target" && route.target.kind === "thing" ? route.target.thing : undefined;
-	return { activePath, activeWorkspace, activeThing };
 }
 
 function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () => void): RailFootModel {

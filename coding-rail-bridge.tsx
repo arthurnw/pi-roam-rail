@@ -3,21 +3,20 @@
 // when Coding's desktop sidebar is collapsed.
 
 import { Drawer } from "@earendil-works/elanor-react";
-import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { useMessages, useNarrowViewport, usePageSlot, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import type { RailModel } from "@earendil-works/pi-roam/v1/web/coding";
-import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import { useCallback, useRef, useState } from "react";
 import { CodingSidebarCollapsed } from "./coding-slots.ts";
 import { CollapsedRailDock } from "./collapsed-dock.tsx";
 import { RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
+import { useActiveTarget } from "./rail-shared-ui.tsx";
 import { RailNewThingDialog, type RailNewThingRequest, UnifiedRail } from "./unified-rail.tsx";
 
 export function CodingRailView({ model }: { readonly model: RailModel }) {
 	const { t } = useMessages(messages);
-	const route = useRoute();
+	const { activePath, activeWorkspace, activeThing } = useActiveTarget();
 	const narrow = useNarrowViewport();
 	const [collapsed] = usePageSlot(CodingSidebarCollapsed);
 	const overrides = useRegistry(RailAppOverrides);
@@ -29,14 +28,6 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 	const closeCodingDrawer = useCallback(() => {
 		drawerCloseRef.current?.click();
 	}, []);
-
-	const activePath: readonly WorkspaceId[] = route.kind === "target" ? route.path : [];
-	const activeWorkspace: WorkspaceId | undefined =
-		route.kind === "target" && (route.target.kind === "workspace" || route.target.kind === "thing")
-			? route.target.workspace
-			: undefined;
-	const activeThing: ThingId | undefined =
-		route.kind === "target" && route.target.kind === "thing" ? route.target.thing : undefined;
 
 	return (
 		<nav

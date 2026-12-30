@@ -212,7 +212,7 @@ export function resolveThingManagementPermissions(
 	};
 }
 
-const SETTINGS_FACE: Destination = { kind: "settings" };
+export const SETTINGS_FACE = { kind: "settings" } as const satisfies Destination;
 
 /** Computes the navigation target + destination for opening a thing row. */
 export function thingDestinationOf(

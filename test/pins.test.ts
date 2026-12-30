@@ -5,6 +5,7 @@ import {
 	monogramOf,
 	parsePinnedWorkspaces,
 	removePinnedWorkspace,
+	sessionStatusOf,
 	shouldSkipInCollapsedPinnedDock,
 	togglePinnedWorkspace,
 } from "../rail-state.ts";
@@ -58,5 +59,13 @@ describe("anw.rail manual pins", () => {
 		assert.equal(monogramOf("Backend"), "BA");
 		assert.equal(monogramOf("x"), "X");
 		assert.equal(monogramOf("   "), "?");
+	});
+
+	it("maps session attention values consistently to SessionStatus marks", () => {
+		assert.equal(sessionStatusOf("working"), "working");
+		assert.equal(sessionStatusOf("failed"), "failed");
+		assert.equal(sessionStatusOf("needs-you"), "unread");
+		assert.equal(sessionStatusOf("none"), undefined);
+		assert.equal(sessionStatusOf("other"), undefined);
 	});
 });

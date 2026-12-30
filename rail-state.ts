@@ -5,6 +5,7 @@
 
 import type { KindName, OpensWith, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { HomeApp } from "@earendil-works/pi-roam/v1/home";
+import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useCallback, useSyncExternalStore } from "react";
 import type { RailModeEntry } from "./contract.web.ts";
 import {
@@ -512,6 +513,14 @@ export function removePinnedWorkspace(current: readonly WorkspaceId[], workspace
  */
 export function shouldSkipInCollapsedPinnedDock(kind: string, hasCoordinatorDock: boolean): boolean {
 	return hasCoordinatorDock && kind === COORDINATOR_WORKSPACE_KIND;
+}
+
+/** Maps a workspace activity/presence attention value to a `SessionStatus` mark. */
+export function sessionStatusOf(attention: string): SessionStatus | undefined {
+	if (attention === "working") return "working";
+	if (attention === "failed") return "failed";
+	if (attention === "needs-you") return "unread";
+	return undefined;
 }
 
 /** Extracts a crisp 1-2 character uppercase monogram for a pinned item without a custom icon. */

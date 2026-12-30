@@ -20,13 +20,20 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { type MouseEvent, useMemo } from "react";
-import { RailAppOpeners, RailCollapsedSections, type RailRowContext, RailRowCustomizers } from "./contract.web.ts";
+import {
+	RailAppOpeners,
+	type RailCollapsedSection,
+	RailCollapsedSections,
+	type RailRowContext,
+	RailRowCustomizers,
+} from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import {
 	COORDINATOR_DOCK_SECTION_ID,
 	monogramOf,
 	resolveDefaultApp,
 	selectDockApps,
+	sessionStatusOf,
 	shouldSkipInCollapsedPinnedDock,
 	usePinnedWorkspaces,
 	useWorkspaceDefaultApps,
@@ -56,25 +63,42 @@ export function CollapsedRailDock({
 
 	return (
 		<div className="anw-rail-collapsed-dock" data-anw-rail-collapsed-dock="">
-			{beforeApps.map((section) => {
-				const Section = section.component;
-				return (
-					<div
-						className="anw-rail-collapsed-section"
-						data-anw-rail-collapsed-section={section.id}
-						key={section.id}
-					>
-						<Section activePath={activePath} activeWorkspace={activeWorkspace} currentAppId={currentAppId} />
-					</div>
-				);
-			})}
+			<CollapsedSectionList
+				activePath={activePath}
+				activeWorkspace={activeWorkspace}
+				currentAppId={currentAppId}
+				sections={beforeApps}
+			/>
 			<CollapsedPinnedDock
 				activePath={activePath}
 				activeWorkspace={activeWorkspace}
 				hasCoordinatorDock={hasCoordinatorDock}
 			/>
-			<CollapsedAppSwitcher currentAppId={currentAppId} />
-			{afterApps.map((section) => {
+			<AppSwitcher currentAppId={currentAppId} variant="collapsed" />
+			<CollapsedSectionList
+				activePath={activePath}
+				activeWorkspace={activeWorkspace}
+				currentAppId={currentAppId}
+				sections={afterApps}
+			/>
+		</div>
+	);
+}
+
+function CollapsedSectionList({
+	sections,
+	activePath,
+	activeWorkspace,
+	currentAppId,
+}: {
+	readonly sections: readonly RailCollapsedSection[];
+	readonly activePath: readonly WorkspaceId[];
+	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly currentAppId: string | undefined;
+}) {
+	return (
+		<>
+			{sections.map((section) => {
 				const Section = section.component;
 				return (
 					<div
@@ -86,7 +110,7 @@ export function CollapsedRailDock({
 					</div>
 				);
 			})}
-		</div>
+		</>
 	);
 }
 
@@ -217,14 +241,7 @@ function CollapsedPinnedItem({
 	const BaseKindIcon = !CustomIcon && !CodingIcon && !isSession ? iconOf(info.kind) : undefined;
 	const useMonogram = !CustomIcon && !CodingIcon && (isSession || !BaseKindIcon || BaseKindIcon === FolderIcon);
 
-	const attention =
-		isSession && activity.attention !== "none"
-			? activity.attention === "working"
-				? "working"
-				: activity.attention === "failed"
-					? "failed"
-					: "unread"
-			: undefined;
+	const attention = isSession ? sessionStatusOf(activity.attention) : undefined;
 
 	return (
 		<Tooltip.Root>
@@ -279,7 +296,15 @@ function useDockApps() {
 	}, [registered]);
 }
 
-function CollapsedAppSwitcher({ currentAppId }: { readonly currentAppId: string | undefined }) {
+function AppSwitcher({
+	variant,
+	currentAppId,
+	onNavigate,
+}: {
+	readonly variant: "collapsed" | "expanded";
+	readonly currentAppId: string | undefined;
+	readonly onNavigate?: () => void;
+}) {
 	const { t } = useMessages(messages);
 	const text = useMessageText();
 	const based = useLinkHref();
@@ -287,9 +312,17 @@ function CollapsedAppSwitcher({ currentAppId }: { readonly currentAppId: string 
 
 	if (apps.length === 0) return null;
 
+	const isCollapsed = variant === "collapsed";
+
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: compact icon group inside navigation rail.
-		<div aria-label={t("apps")} className="anw-rail-collapsed-apps" data-anw-rail-collapsed-apps="" role="group">
+		// biome-ignore lint/a11y/useSemanticElements: compact app switcher group inside navigation rail.
+		<div
+			aria-label={t("apps")}
+			className={isCollapsed ? "anw-rail-collapsed-apps" : "anw-rail-expanded-apps"}
+			data-anw-rail-collapsed-apps={isCollapsed ? "" : undefined}
+			data-anw-rail-expanded-apps={isCollapsed ? undefined : ""}
+			role="group"
+		>
 			{apps.map((app) => {
 				const title = text(app.title);
 				const active = app.id === currentAppId;
@@ -302,19 +335,23 @@ function CollapsedAppSwitcher({ currentAppId }: { readonly currentAppId: string 
 								<a
 									aria-current={active ? "page" : undefined}
 									aria-label={title}
-									className="anw-rail-collapsed-app-btn"
+									className={isCollapsed ? "anw-rail-collapsed-app-btn" : "anw-rail-expanded-app-btn"}
 									data-active={active ? "true" : undefined}
 									data-anw-rail-app={app.id}
 									href={based(homePath([], app.id))}
+									onClick={onNavigate ? () => onNavigate() : undefined}
 								/>
 							}
 						>
-							<span aria-hidden className="anw-rail-collapsed-app-icon">
+							<span
+								aria-hidden
+								className={isCollapsed ? "anw-rail-collapsed-app-icon" : "anw-rail-expanded-app-icon"}
+							>
 								<Icon />
 							</span>
 						</Tooltip.Trigger>
 						<Tooltip.Portal>
-							<Tooltip.Positioner side="inline-end">
+							<Tooltip.Positioner side={isCollapsed ? "inline-end" : "top"}>
 								<Tooltip.Popup data-coding-tip="">{title}</Tooltip.Popup>
 							</Tooltip.Positioner>
 						</Tooltip.Portal>
@@ -333,48 +370,5 @@ export function ExpandedAppSwitcher({
 	readonly currentAppId: string | undefined;
 	readonly onNavigate?: () => void;
 }) {
-	const { t } = useMessages(messages);
-	const text = useMessageText();
-	const based = useLinkHref();
-	const apps = useDockApps();
-
-	if (apps.length === 0) return null;
-
-	return (
-		// biome-ignore lint/a11y/useSemanticElements: compact horizontal app switcher strip inside navigation rail.
-		<div aria-label={t("apps")} className="anw-rail-expanded-apps" data-anw-rail-expanded-apps="" role="group">
-			{apps.map((app) => {
-				const title = text(app.title);
-				const active = app.id === currentAppId;
-				const Icon = app.icon;
-				return (
-					<Tooltip.Root key={app.id}>
-						<Tooltip.Trigger
-							render={
-								// biome-ignore lint/a11y/useAnchorContent: tooltip trigger renders the icon inside the link.
-								<a
-									aria-current={active ? "page" : undefined}
-									aria-label={title}
-									className="anw-rail-expanded-app-btn"
-									data-active={active ? "true" : undefined}
-									data-anw-rail-app={app.id}
-									href={based(homePath([], app.id))}
-									onClick={() => onNavigate?.()}
-								/>
-							}
-						>
-							<span aria-hidden className="anw-rail-expanded-app-icon">
-								<Icon />
-							</span>
-						</Tooltip.Trigger>
-						<Tooltip.Portal>
-							<Tooltip.Positioner side="top">
-								<Tooltip.Popup data-coding-tip="">{title}</Tooltip.Popup>
-							</Tooltip.Positioner>
-						</Tooltip.Portal>
-					</Tooltip.Root>
-				);
-			})}
-		</div>
-	);
+	return <AppSwitcher currentAppId={currentAppId} onNavigate={onNavigate} variant="expanded" />;
 }

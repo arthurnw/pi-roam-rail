@@ -116,13 +116,18 @@ export const RailRowActions = railPlugin.registry<readonly RailRowAction[], read
 });
 
 /** Per-app override: opt out of the global rail or supply a custom sidebar/drawer view. */
-export type RailAppOverride = {
-	/** App id (e.g. "acme.my-app"). */
-	readonly app: string;
-	readonly mode: "opt-out" | "custom";
-	/** Required when `mode === "custom"`. */
-	readonly component?: ComponentType<RailModeProps>;
-};
+export type RailAppOverride =
+	| {
+			/** App id (e.g. "acme.my-app"). */
+			readonly app: string;
+			readonly mode: "opt-out";
+	  }
+	| {
+			/** App id (e.g. "acme.my-app"). */
+			readonly app: string;
+			readonly mode: "custom";
+			readonly component: ComponentType<RailModeProps>;
+	  };
 
 /** Registered app-level rail overrides, keyed by app id. */
 export const RailAppOverrides = railPlugin.registry<readonly RailAppOverride[], ReadonlyMap<string, RailAppOverride>>(
