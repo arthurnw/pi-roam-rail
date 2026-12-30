@@ -3,7 +3,7 @@
 // when an app opts out via `RailAppOverrides`, or on bare/loading screens.
 
 import { Drawer, IconButton, Sidebar, Stack, Tooltip } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import {
 	AddIcon,
@@ -38,7 +38,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { CodingRailWidth, CodingSidebarCollapsed } from "./coding-slots.ts";
+import { CodingRailWidth, CodingSidebarCollapsed, CodingSidebarSwitches } from "./coding-slots.ts";
 import { CollapsedRailDock } from "./collapsed-dock.tsx";
 import { type RailAppOverride, RailAppOverrides } from "./contract.web.ts";
 import { messages } from "./messages.ts";
@@ -51,7 +51,6 @@ const INFO = ["info"] as const;
 const SETTINGS_FACE = { kind: "settings" } as const;
 const COMPACT_NEW_SHEET = "anw-rail-compact-new";
 const KEY_STEP = 16;
-const NOOP = () => {};
 
 /** Explicit user dismissal reasons accepted from Base UI's Drawer.Root onOpenChange. */
 const DISMISS_REASONS = new Set(["outside-press", "escape-key", "swipe", "close-press", "close-watcher"]);
@@ -90,7 +89,9 @@ function useActiveTarget() {
 		route.kind === "target" && (route.target.kind === "workspace" || route.target.kind === "thing")
 			? route.target.workspace
 			: undefined;
-	return { activePath, activeWorkspace };
+	const activeThing: ThingId | undefined =
+		route.kind === "target" && route.target.kind === "thing" ? route.target.thing : undefined;
+	return { activePath, activeWorkspace, activeThing };
 }
 
 function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () => void): RailFootModel {
@@ -98,6 +99,7 @@ function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () =
 	const links = useLinks();
 	const me = useMe();
 	const shared = useSharedPhoneBar();
+	const [switches, setSwitches] = usePageSlot(CodingSidebarSwitches);
 	const piHold = useWorkspace(PI_WORKSPACE, INFO);
 	const piInfo = piHold.kind === "ready" ? piHold.held.data.info : undefined;
 	const waitingCount = useWaitingCount();
@@ -131,9 +133,9 @@ function useRailFootModel(frame: RailFootModel["frame"], onBeforeNavigate?: () =
 			frame,
 			settings,
 			inbox,
-			things: { shown: "none", show: NOOP },
+			things: { shown: switches.things, show: (things) => setSwitches({ things }) },
 		};
-	}, [frame, isPerson, links, onBeforeNavigate, piInfo, shared, t, waitingCount]);
+	}, [frame, isPerson, links, onBeforeNavigate, piInfo, setSwitches, shared, switches.things, t, waitingCount]);
 }
 
 function DesktopRailSidebar({
@@ -144,7 +146,7 @@ function DesktopRailSidebar({
 	readonly customOverride: RailAppOverride | undefined;
 }) {
 	const { t } = useMessages(messages);
-	const { activePath, activeWorkspace } = useActiveTarget();
+	const { activePath, activeWorkspace, activeThing } = useActiveTarget();
 	const [collapsed, setCollapsed] = usePageSlot(CodingSidebarCollapsed);
 	const [storedWidth, setStoredWidth] = usePageSlot(CodingRailWidth);
 	const [draggedWidth, setDraggedWidth] = useState<number | undefined>(undefined);
@@ -267,6 +269,7 @@ function DesktopRailSidebar({
 					<nav aria-label={t("rail")} className="anw-rail-nav" data-anw-rail="" data-coding-rail={PI_WORKSPACE}>
 						<UnifiedRail
 							activePath={activePath}
+							activeThing={activeThing}
 							activeWorkspace={activeWorkspace}
 							currentAppId={currentAppId}
 							customOverride={customOverride}
@@ -308,7 +311,7 @@ function MobileRailDrawer({
 	readonly customOverride: RailAppOverride | undefined;
 }) {
 	const { t } = useMessages(messages);
-	const { activePath, activeWorkspace } = useActiveTarget();
+	const { activePath, activeWorkspace, activeThing } = useActiveTarget();
 	const modal = useModalRouteView();
 	const shared = useSharedPhoneBar();
 
@@ -423,6 +426,7 @@ function MobileRailDrawer({
 							>
 								<UnifiedRail
 									activePath={activePath}
+									activeThing={activeThing}
 									activeWorkspace={activeWorkspace}
 									currentAppId={currentAppId}
 									customOverride={customOverride}

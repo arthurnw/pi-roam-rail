@@ -2,7 +2,7 @@
 // and the global mobile swipe drawer.
 
 import { Button, IconButton } from "@earendil-works/elanor-react";
-import { type KindName, PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type KindName, PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
 	AddThing,
@@ -158,6 +158,7 @@ function RailSortMenu() {
 export function UnifiedRail({
 	root = PI_WORKSPACE,
 	activeWorkspace,
+	activeThing,
 	activePath,
 	currentAppId,
 	customOverride,
@@ -166,6 +167,7 @@ export function UnifiedRail({
 }: {
 	readonly root?: WorkspaceId;
 	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activeThing?: ThingId;
 	readonly activePath: readonly WorkspaceId[];
 	readonly currentAppId: string | undefined;
 	readonly customOverride?: RailAppOverride;
@@ -305,6 +307,7 @@ export function UnifiedRail({
 						) : (
 							<AllWorkspacesTree
 								activePath={activePath}
+								activeThing={activeThing}
 								activeWorkspace={activeWorkspace}
 								inCoding={inCoding}
 								onNavigate={onNavigate}

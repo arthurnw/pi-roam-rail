@@ -381,12 +381,6 @@ main[data-anw-rail-mobile-swipe] {
 	background: var(--semantic-color-focus-ring);
 }
 
-/* Hide the things-layer switch outside Coding where there is no things layer. */
-.anw-rail-desktop-sidebar [data-coding-things-switch],
-.anw-rail-drawer [data-coding-things-switch] {
-	display: none;
-}
-
 .anw-rail-desktop-sidebar [data-coding-rail-foot] {
 	padding-inline: var(--semantic-dimension-space-padding-medium);
 	border-block-start-color: var(--anw-rail-hairline-subtle);
@@ -969,6 +963,140 @@ main[data-anw-rail-mobile-swipe] {
 	font: var(--semantic-typography-ui-secondary);
 }
 
+/* Things layer: root "Global" label, collapsible group/inherited/disabled folds, quiet metadata, and muted rows. */
+.anw-rail-things-label {
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	padding-block: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-xx-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	letter-spacing: 0.02em;
+	user-select: none;
+}
+
+.anw-rail-thing-fold {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	inline-size: 100%;
+	min-block-size: 2rem;
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-medium) + var(--rail-depth, 0) * 1.125rem);
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease;
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	.anw-rail-thing-fold {
+		min-block-size: 2.25rem;
+	}
+}
+
+.anw-rail-thing-fold:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.anw-rail-thing-fold:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.anw-rail-thing-fold-end {
+	flex: none;
+	margin-inline-start: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.anw-rail-thing-count {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.anw-rail-thing-caret {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.anw-rail-thing-caret > svg {
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
+	transition: transform 120ms ease;
+}
+
+.anw-rail-thing-fold[aria-expanded="false"] .anw-rail-thing-caret > svg {
+	transform: rotate(-90deg);
+}
+
+.anw-rail-thing-meta {
+	max-inline-size: 7rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.anw-rail-thing-row:hover .anw-rail-thing-meta,
+	.anw-rail-thing-row:focus-within .anw-rail-thing-meta {
+		display: none;
+	}
+}
+
+.anw-rail-thing-error {
+	padding-inline-start: calc(var(--semantic-dimension-space-padding-medium) + var(--rail-depth, 0) * 1.125rem);
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+}
+
+/* Inherited and disabled things use quiet muted colors, brightening on hover, focus, or selection. */
+.anw-rail-thing-muted {
+	--anw-rail-muted-text: color-mix(in srgb, var(--semantic-color-text-secondary) 84%, var(--anw-rail-surface) 16%);
+	--anw-rail-muted-icon: color-mix(in srgb, var(--semantic-color-icon-secondary) 84%, var(--anw-rail-surface) 16%);
+}
+
+.anw-rail-thing-muted .anw-rail-thing-fold,
+.anw-rail-thing-muted .anw-rail-link:not([data-active]),
+.anw-rail-thing-muted .anw-rail-thing-meta,
+.anw-rail-thing-muted .anw-rail-thing-count {
+	color: var(--anw-rail-muted-text);
+}
+
+.anw-rail-thing-muted .anw-rail-icon,
+.anw-rail-thing-muted .anw-rail-thing-caret {
+	color: var(--anw-rail-muted-icon);
+}
+
+.anw-rail-thing-muted .anw-rail-thing-fold:hover,
+.anw-rail-thing-muted .anw-rail-thing-fold:focus-visible,
+.anw-rail-thing-muted .anw-rail-row:hover .anw-rail-link:not([data-active]),
+.anw-rail-thing-muted .anw-rail-row:focus-within .anw-rail-link:not([data-active]) {
+	color: var(--semantic-color-text-primary);
+}
+
+.anw-rail-thing-muted .anw-rail-thing-fold:hover .anw-rail-icon,
+.anw-rail-thing-muted .anw-rail-thing-fold:hover .anw-rail-thing-caret,
+.anw-rail-thing-muted .anw-rail-row:hover .anw-rail-icon,
+.anw-rail-thing-muted .anw-rail-row:focus-within .anw-rail-icon {
+	color: var(--semantic-color-icon-secondary);
+}
+
 /* Collapsible Archive section pinned to the bottom of the `All` rail view. */
 .anw-rail-archive {
 	flex: none;
@@ -1320,11 +1448,13 @@ main[data-anw-rail-mobile-swipe] {
 	}
 
 	& [data-anw-rail] .anw-rail-fold svg,
+	& [data-anw-rail] .anw-rail-thing-caret > svg,
 	& [data-anw-rail] .anw-rail-archive-caret > svg {
 		inline-size: 0.875rem;
 		block-size: 0.875rem;
 	}
 
+	& [data-anw-rail] .anw-rail-thing-fold .anw-rail-icon > svg,
 	& [data-anw-rail] .anw-rail-archive-toggle .anw-rail-icon > svg {
 		inline-size: 1rem;
 		block-size: 1rem;

@@ -16,6 +16,7 @@ import {
 	NAME_MAX,
 	PI_WORKSPACE,
 	Pi,
+	type ThingId,
 	type ViewId,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -58,11 +59,13 @@ import {
 	useMessageText,
 	useNames,
 	useNarrowViewport,
+	usePageSlot,
 	usePopup,
 	useRegistry,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
+import { ThingPages } from "@earendil-works/pi-roam/v1/web/kit";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type ComponentType,
@@ -82,6 +85,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { CodingSidebarSwitches, type RailThings } from "./coding-slots.ts";
 import {
 	type RailAppOpener,
 	RailAppOpeners,
@@ -103,11 +107,13 @@ import {
 	useArchiveOpen,
 	useManualOrders,
 	useRailSort,
+	useThingFolds,
 	useWorkspaceDefaultApps,
 	useWorkspaceFolds,
 	type WorkspaceDefaultApps,
 	type WorkspaceFolds,
 } from "./rail-state.ts";
+import { PlaceLevelWithThings, SessionThingsChildren } from "./rail-things-view.tsx";
 import { SessionStatusMark } from "./status-mark.tsx";
 
 const ROOT_READ = ["info", "children"] as const;
@@ -262,18 +268,25 @@ function DragGripIcon() {
 export function AllWorkspacesTree({
 	root = PI_WORKSPACE,
 	activeWorkspace,
+	activeThing,
 	activePath,
 	inCoding = false,
 	onNavigate,
 }: {
 	readonly root?: WorkspaceId;
 	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activeThing?: ThingId;
 	readonly activePath: readonly WorkspaceId[];
 	readonly inCoding?: boolean;
 	readonly onNavigate?: () => void;
 }) {
 	const hold = useWorkspace(root, ROOT_READ);
+	const [switches] = usePageSlot(CodingSidebarSwitches);
+	const thingsShown = switches.things;
+	const thingPages = useRegistry(ThingPages);
+	const hasViews = useCallback((kind: KindName) => (thingPages?.get(kind)?.value.views.length ?? 0) > 0, [thingPages]);
 	const { folds, setFold } = useWorkspaceFolds();
+	const { thingFolds, setThingFold } = useThingFolds();
 	const { defaults, setDefaultApp } = useWorkspaceDefaultApps();
 	const { sort } = useRailSort();
 	const { orders: manualOrders, setParentOrder } = useManualOrders();
@@ -296,6 +309,38 @@ export function AllWorkspacesTree({
 	const rootInfo = hold.held.data.info;
 	const rootOpensWith = rootInfo.opensWith?.kind === "app" ? rootInfo.opensWith.app : undefined;
 
+	const rootChildren = sortedRootRows.map((row) => (
+		<TreeNode
+			activeAncestors={activeAncestors}
+			activePath={activePath}
+			activeThing={activeThing}
+			activeWorkspace={activeWorkspace}
+			defaultApps={defaults}
+			depth={0}
+			drag={drag}
+			folds={folds}
+			hasViews={hasViews}
+			inCoding={inCoding}
+			key={row.workspace}
+			manualOrders={manualOrders}
+			onNavigate={onNavigate}
+			onSetDefaultApp={setDefaultApp}
+			onSetFold={setFold}
+			onSetThingFold={setThingFold}
+			parentId={rootId}
+			parentKind={rootInfo.kind}
+			parentOpensWith={rootOpensWith}
+			parentSummary={null}
+			path={[rootId, row.workspace]}
+			root={rootId}
+			row={row}
+			siblingIds={rootSiblingIds}
+			sort={sort}
+			thingFolds={thingFolds}
+			thingsShown={thingsShown}
+		/>
+	));
+
 	return (
 		<>
 			<ul
@@ -303,32 +348,27 @@ export function AllWorkspacesTree({
 				data-anw-rail-tree=""
 				data-dragging={drag.draggingId !== null ? "true" : undefined}
 			>
-				{sortedRootRows.map((row) => (
-					<TreeNode
-						activeAncestors={activeAncestors}
-						activePath={activePath}
+				{thingsShown !== "none" && rootInfo.present ? (
+					<PlaceLevelWithThings
+						activeThing={activeThing}
 						activeWorkspace={activeWorkspace}
-						defaultApps={defaults}
 						depth={0}
-						drag={drag}
-						folds={folds}
+						hasViews={hasViews}
+						hasWorkspaceChildren={sortedRootRows.length > 0}
 						inCoding={inCoding}
-						key={row.workspace}
-						manualOrders={manualOrders}
+						isRoot
+						mode={thingsShown}
 						onNavigate={onNavigate}
-						onSetDefaultApp={setDefaultApp}
-						onSetFold={setFold}
-						parentId={rootId}
-						parentKind={rootInfo.kind}
-						parentOpensWith={rootOpensWith}
-						parentSummary={null}
-						path={[rootId, row.workspace]}
-						root={rootId}
-						row={row}
-						siblingIds={rootSiblingIds}
-						sort={sort}
-					/>
-				))}
+						onSetThingFold={setThingFold}
+						path={[rootId]}
+						thingFolds={thingFolds}
+						workspace={rootId}
+					>
+						{rootChildren}
+					</PlaceLevelWithThings>
+				) : (
+					rootChildren
+				)}
 			</ul>
 			{ghost}
 		</>
@@ -345,15 +385,20 @@ function TreeChildren({
 	parentSummary,
 	hiddenChildIds,
 	activeWorkspace,
+	activeThing,
 	activePath,
 	activeAncestors,
 	folds,
+	thingFolds,
+	thingsShown,
+	hasViews,
 	defaultApps,
 	sort,
 	manualOrders,
 	drag,
 	inCoding,
 	onSetFold,
+	onSetThingFold,
 	onSetDefaultApp,
 	onNavigate,
 }: {
@@ -366,15 +411,20 @@ function TreeChildren({
 	readonly parentSummary: Readonly<Record<string, unknown>> | null;
 	readonly hiddenChildIds: ReadonlySet<WorkspaceId> | undefined;
 	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activeThing: ThingId | undefined;
 	readonly activePath: readonly WorkspaceId[];
 	readonly activeAncestors: ReadonlySet<string>;
 	readonly folds: WorkspaceFolds;
+	readonly thingFolds: WorkspaceFolds;
+	readonly thingsShown: RailThings;
+	readonly hasViews: (kind: KindName) => boolean;
 	readonly defaultApps: WorkspaceDefaultApps;
 	readonly sort: RailSortPrefs;
 	readonly manualOrders: ManualOrderMap;
 	readonly drag: DragController;
 	readonly inCoding: boolean;
 	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
+	readonly onSetThingFold: (key: string, open: boolean) => void;
 	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
 }) {
@@ -389,6 +439,61 @@ function TreeChildren({
 	const siblingIds = useMemo(() => rows.map((row) => row.workspace), [rows]);
 
 	if (hold.kind !== "ready") return null;
+
+	const childNodes = rows.map((row) => (
+		<TreeNode
+			activeAncestors={activeAncestors}
+			activePath={activePath}
+			activeThing={activeThing}
+			activeWorkspace={activeWorkspace}
+			defaultApps={defaultApps}
+			depth={depth}
+			drag={drag}
+			folds={folds}
+			hasViews={hasViews}
+			inCoding={inCoding}
+			key={row.workspace}
+			manualOrders={manualOrders}
+			onNavigate={onNavigate}
+			onSetDefaultApp={onSetDefaultApp}
+			onSetFold={onSetFold}
+			onSetThingFold={onSetThingFold}
+			parentId={workspace}
+			parentKind={parentKind}
+			parentOpensWith={parentOpensWith}
+			parentSummary={parentSummary}
+			path={[...path, row.workspace]}
+			root={root}
+			row={row}
+			siblingIds={siblingIds}
+			sort={sort}
+			thingFolds={thingFolds}
+			thingsShown={thingsShown}
+		/>
+	));
+
+	if (thingsShown !== "none") {
+		return (
+			<PlaceLevelWithThings
+				activeThing={activeThing}
+				activeWorkspace={activeWorkspace}
+				depth={depth}
+				hasViews={hasViews}
+				hasWorkspaceChildren={rows.length > 0}
+				inCoding={inCoding}
+				isRoot={false}
+				mode={thingsShown}
+				onNavigate={onNavigate}
+				onSetThingFold={onSetThingFold}
+				path={path}
+				thingFolds={thingFolds}
+				workspace={workspace}
+			>
+				{childNodes}
+			</PlaceLevelWithThings>
+		);
+	}
+
 	if (rows.length === 0) {
 		return (
 			<li className="anw-rail-quiet" style={{ "--rail-depth": depth } as CSSProperties}>
@@ -396,36 +501,7 @@ function TreeChildren({
 			</li>
 		);
 	}
-	return (
-		<>
-			{rows.map((row) => (
-				<TreeNode
-					activeAncestors={activeAncestors}
-					activePath={activePath}
-					activeWorkspace={activeWorkspace}
-					defaultApps={defaultApps}
-					depth={depth}
-					drag={drag}
-					folds={folds}
-					inCoding={inCoding}
-					key={row.workspace}
-					manualOrders={manualOrders}
-					onNavigate={onNavigate}
-					onSetDefaultApp={onSetDefaultApp}
-					onSetFold={onSetFold}
-					parentId={workspace}
-					parentKind={parentKind}
-					parentOpensWith={parentOpensWith}
-					parentSummary={parentSummary}
-					path={[...path, row.workspace]}
-					root={root}
-					row={row}
-					siblingIds={siblingIds}
-					sort={sort}
-				/>
-			))}
-		</>
-	);
+	return <>{childNodes}</>;
 }
 
 type ResolvedAction = {
@@ -449,15 +525,20 @@ function TreeNode({
 	parentOpensWith,
 	parentSummary,
 	activeWorkspace,
+	activeThing,
 	activePath,
 	activeAncestors,
 	folds,
+	thingFolds,
+	thingsShown,
+	hasViews,
 	defaultApps,
 	sort,
 	manualOrders,
 	drag,
 	inCoding,
 	onSetFold,
+	onSetThingFold,
 	onSetDefaultApp,
 	onNavigate,
 }: {
@@ -471,15 +552,20 @@ function TreeNode({
 	readonly parentOpensWith: ViewId | undefined;
 	readonly parentSummary: Readonly<Record<string, unknown>> | null;
 	readonly activeWorkspace: WorkspaceId | undefined;
+	readonly activeThing: ThingId | undefined;
 	readonly activePath: readonly WorkspaceId[];
 	readonly activeAncestors: ReadonlySet<string>;
 	readonly folds: WorkspaceFolds;
+	readonly thingFolds: WorkspaceFolds;
+	readonly thingsShown: RailThings;
+	readonly hasViews: (kind: KindName) => boolean;
 	readonly defaultApps: WorkspaceDefaultApps;
 	readonly sort: RailSortPrefs;
 	readonly manualOrders: ManualOrderMap;
 	readonly drag: DragController;
 	readonly inCoding: boolean;
 	readonly onSetFold: (workspace: WorkspaceId, open: boolean) => void;
+	readonly onSetThingFold: (key: string, open: boolean) => void;
 	readonly onSetDefaultApp: (workspace: WorkspaceId, app: ViewId | null) => void;
 	readonly onNavigate?: () => void;
 }) {
@@ -575,7 +661,7 @@ function TreeNode({
 	const isSession = row.kind === SessionWorkspace.name;
 	const customizer = customizers?.get(row.kind);
 	const codingRow = codingRows?.get(row.kind);
-	const foldable = !isSession && isPresent;
+	const foldable = isPresent && (!isSession || thingsShown === "all");
 
 	const hiddenChildIds = useMemo(() => {
 		if (!customizer?.hiddenChildren) return undefined;
@@ -613,7 +699,7 @@ function TreeNode({
 	const isOpen =
 		foldable &&
 		(explicit !== undefined ? explicit : autoExpand && activeAncestors.has(row.workspace) && !activeInHiddenChild);
-	const active = activeWorkspace === row.workspace || activeInHiddenChild;
+	const active = (activeThing === undefined && activeWorkspace === row.workspace) || activeInHiddenChild;
 
 	const rowContext: RailRowContext = useMemo(
 		() => ({
@@ -986,28 +1072,48 @@ function TreeNode({
 			) : null}
 			{isOpen ? (
 				<ul className="anw-rail-tree">
-					<TreeChildren
-						activeAncestors={activeAncestors}
-						activePath={activePath}
-						activeWorkspace={activeWorkspace}
-						defaultApps={defaultApps}
-						depth={depth + 1}
-						drag={drag}
-						folds={folds}
-						hiddenChildIds={hiddenChildIds}
-						inCoding={inCoding}
-						manualOrders={manualOrders}
-						onNavigate={onNavigate}
-						onSetDefaultApp={onSetDefaultApp}
-						onSetFold={onSetFold}
-						parentKind={row.kind}
-						parentOpensWith={childInheritedOpensWith}
-						parentSummary={summary}
-						path={path}
-						root={root}
-						sort={sort}
-						workspace={row.workspace}
-					/>
+					{isSession ? (
+						<SessionThingsChildren
+							activeThing={activeThing}
+							activeWorkspace={activeWorkspace}
+							depth={depth + 1}
+							hasViews={hasViews}
+							inCoding={inCoding}
+							onNavigate={onNavigate}
+							onSetThingFold={onSetThingFold}
+							path={path}
+							thingFolds={thingFolds}
+							workspace={row.workspace}
+						/>
+					) : (
+						<TreeChildren
+							activeAncestors={activeAncestors}
+							activePath={activePath}
+							activeThing={activeThing}
+							activeWorkspace={activeWorkspace}
+							defaultApps={defaultApps}
+							depth={depth + 1}
+							drag={drag}
+							folds={folds}
+							hasViews={hasViews}
+							hiddenChildIds={hiddenChildIds}
+							inCoding={inCoding}
+							manualOrders={manualOrders}
+							onNavigate={onNavigate}
+							onSetDefaultApp={onSetDefaultApp}
+							onSetFold={onSetFold}
+							onSetThingFold={onSetThingFold}
+							parentKind={row.kind}
+							parentOpensWith={childInheritedOpensWith}
+							parentSummary={summary}
+							path={path}
+							root={root}
+							sort={sort}
+							thingFolds={thingFolds}
+							thingsShown={thingsShown}
+							workspace={row.workspace}
+						/>
+					)}
 				</ul>
 			) : null}
 		</li>

@@ -24,6 +24,7 @@ const LEGACY_FOLDS_KEY = "anw.coordinators:rail-folds";
 const DEFAULT_APPS_KEY = "anw.rail:default-apps";
 const SORT_KEY = "anw.rail:sort";
 const MANUAL_ORDER_KEY = "anw.rail:manual-order";
+const THING_FOLDS_KEY = "anw.rail:thing-folds";
 
 export const DEFAULT_DESKTOP_WIDTH = 288;
 export const MIN_DESKTOP_WIDTH = 200;
@@ -438,4 +439,22 @@ export function useManualOrders() {
 		manualOrderStore.set(EMPTY_MANUAL_ORDERS);
 	}, []);
 	return { orders, setParentOrder, clearManualOrders };
+}
+
+const thingFoldsStore = createStorageStore<WorkspaceFolds>(
+	THING_FOLDS_KEY,
+	() => parseFolds(safeGet(THING_FOLDS_KEY)),
+	(next) => safeSet(THING_FOLDS_KEY, JSON.stringify(next)),
+	EMPTY_FOLDS,
+);
+
+/** Persisted fold state for thing groups, Inherited, and Disabled sections (collapsed by default). */
+export function useThingFolds() {
+	const thingFolds = useSyncExternalStore(thingFoldsStore.subscribe, thingFoldsStore.getSnapshot, () => EMPTY_FOLDS);
+	const setThingFold = useCallback((key: string, open: boolean) => {
+		const current = thingFoldsStore.getSnapshot();
+		if (current[key] === open) return;
+		thingFoldsStore.set({ ...current, [key]: open });
+	}, []);
+	return { thingFolds, setThingFold };
 }

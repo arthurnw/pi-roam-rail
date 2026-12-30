@@ -2,7 +2,7 @@
 // inside Coding's AppFrame (both desktop sidebar and mobile drawer), plus `CollapsedRailDock`
 // when Coding's desktop sidebar is collapsed.
 
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { useMessages, useNarrowViewport, usePageSlot, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import type { RailModel } from "@earendil-works/pi-roam/v1/web/coding";
@@ -27,6 +27,8 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 		route.kind === "target" && (route.target.kind === "workspace" || route.target.kind === "thing")
 			? route.target.workspace
 			: undefined;
+	const activeThing: ThingId | undefined =
+		route.kind === "target" && route.target.kind === "thing" ? route.target.thing : undefined;
 
 	return (
 		<nav
@@ -42,6 +44,7 @@ export function CodingRailView({ model }: { readonly model: RailModel }) {
 			<div className="anw-rail-expanded-host" data-hidden={showCollapsedDock ? "" : undefined}>
 				<UnifiedRail
 					activePath={activePath}
+					activeThing={activeThing}
 					activeWorkspace={activeWorkspace}
 					currentAppId={CodingApp}
 					customOverride={override}
