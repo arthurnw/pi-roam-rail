@@ -5,5 +5,5 @@
 	"title": "Unified Rail",
 	"description": "Unified, extensible side rail and mobile swipe drawer across every Pi Roam app (including Coding).",
 	"icon": "dock_to_right",
-	"requires": ["pi.coding", "pi.sessions", "pi.transcript"]
+	"requires": ["pi.coding", "pi.preferences", "pi.sessions", "pi.transcript"]
 }

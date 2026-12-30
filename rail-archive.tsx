@@ -1,40 +1,114 @@
 // Collapsible Archive section, archived rows, and restore/delete menus for `anw.rail`.
 
 import { IconButton } from "@earendil-works/elanor-react";
-import type { ArchivedRow, Context, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { ArchivedRow, Context, EpochMs, ViewId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ActionRow,
+	Apps,
 	ArchiveIcon,
 	ConfirmSheet,
 	ContextMenu,
 	DeleteIcon,
 	ErrorLine,
 	FolderIcon,
+	homePath,
 	KeyboardArrowDownIcon,
 	Menu,
 	MoreHorizIcon,
+	OpenInNewIcon,
 	RowList,
 	RowSheet,
 	UnarchiveIcon,
 	useAction,
 	useArchived,
+	useHeld,
 	useKindIcon,
+	useLinkHref,
 	useLinks,
 	useMessages,
 	useNames,
 	useNarrowViewport,
 	usePopup,
+	useRegistry,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ComponentType, type CSSProperties, memo, useRef, useState } from "react";
+import { type ComponentType, type CSSProperties, memo, useEffect, useMemo, useRef, useState } from "react";
 import { messages } from "./messages.ts";
+import {
+	ARCHIVE_APP_ID,
+	ARCHIVE_PREVIEW_LIMIT_EVENT,
+	ARCHIVE_PREVIEW_LIMIT_PREF_KEY,
+	ARCHIVE_PREVIEW_LIMIT_STORAGE_KEY,
+	clampArchivePreviewLimit,
+	DEFAULT_ARCHIVE_PREVIEW_LIMIT,
+	effectiveArchivePreviewTimestamp,
+	selectArchivePreviewRows,
+} from "./rail-archive-preview.ts";
 import { type MenuParts, useLongPress } from "./rail-shared-ui.tsx";
 import { resolveArchivedRowPermissions, useArchiveOpen } from "./rail-state.ts";
 
 const INFO_READ = ["info"] as const;
+const PREF_CURRENT = ["current"] as const;
 const ARCHIVE_SCREEN = { screen: "anw.rail" } as const;
+
+function readStoredArchivePreviewLimit(): number {
+	try {
+		if (typeof localStorage === "undefined") return DEFAULT_ARCHIVE_PREVIEW_LIMIT;
+		const raw = localStorage.getItem(ARCHIVE_PREVIEW_LIMIT_STORAGE_KEY);
+		if (raw === null) return DEFAULT_ARCHIVE_PREVIEW_LIMIT;
+		return clampArchivePreviewLimit(raw);
+	} catch {
+		return DEFAULT_ARCHIVE_PREVIEW_LIMIT;
+	}
+}
+
+/**
+ * Reads the user's configured rail archive preview limit (`N`, default `5`),
+ * preferring the server-synced `pi.preferences` value when `anw.archive` is loaded
+ * and mirroring/falling back to `localStorage` for immediate cross-view updates.
+ */
+function useArchivePreviewLimit(): number {
+	const [localLimit, setLocalLimit] = useState<number>(readStoredArchivePreviewLimit);
+	const prefHold = useHeld(MyPreferences, { key: ARCHIVE_PREVIEW_LIMIT_PREF_KEY }, PREF_CURRENT);
+	const prefCurrent = prefHold.kind === "ready" ? prefHold.held.data.current : undefined;
+	const serverLimit =
+		prefCurrent !== undefined && prefCurrent.version > 0 && typeof prefCurrent.value === "number"
+			? clampArchivePreviewLimit(prefCurrent.value)
+			: undefined;
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const onStorage = (event: StorageEvent) => {
+			if (event.key === ARCHIVE_PREVIEW_LIMIT_STORAGE_KEY) {
+				setLocalLimit(readStoredArchivePreviewLimit());
+			}
+		};
+		const onCustom = (event: Event) => {
+			const detail = (event as CustomEvent<unknown>).detail;
+			setLocalLimit(clampArchivePreviewLimit(detail));
+		};
+		window.addEventListener("storage", onStorage);
+		window.addEventListener(ARCHIVE_PREVIEW_LIMIT_EVENT, onCustom);
+		return () => {
+			window.removeEventListener("storage", onStorage);
+			window.removeEventListener(ARCHIVE_PREVIEW_LIMIT_EVENT, onCustom);
+		};
+	}, []);
+
+	return serverLimit ?? localLimit;
+}
+
+/** Discovers `anw.archive.app` dynamically via Pi Roam's `Apps` registry (zero hard coupling). */
+function useArchiveAppId(): ViewId | undefined {
+	const registered = useRegistry(Apps);
+	return useMemo(() => {
+		const entry = registered?.byId.get(ARCHIVE_APP_ID as ViewId);
+		return entry?.value.id;
+	}, [registered]);
+}
 
 /**
  * Collapsible Archive section pinned to the bottom of the `All` rail view.
@@ -48,39 +122,70 @@ export const ArchiveSection = memo(function ArchiveSection({
 	readonly onNavigate?: () => void;
 }) {
 	const { t } = useMessages(messages);
+	const based = useLinkHref();
 	const [open, setOpen] = useArchiveOpen();
+	const archiveAppId = useArchiveAppId();
 
 	return (
 		<section className="anw-rail-archive" data-anw-rail-archive={open ? "open" : "folded"}>
-			<button
-				aria-expanded={open}
-				className="anw-rail-archive-toggle"
-				data-anw-rail-archive-toggle=""
-				onClick={() => setOpen(!open)}
-				type="button"
-			>
-				<span aria-hidden className="anw-rail-icon">
-					<ArchiveIcon />
-				</span>
-				<span className="anw-rail-name">{t("archive")}</span>
-				<span aria-hidden className="anw-rail-archive-caret">
-					<KeyboardArrowDownIcon />
-				</span>
-			</button>
+			<div className="anw-rail-archive-head">
+				<button
+					aria-expanded={open}
+					className="anw-rail-archive-toggle"
+					data-anw-rail-archive-toggle=""
+					onClick={() => setOpen(!open)}
+					type="button"
+				>
+					<span aria-hidden className="anw-rail-icon">
+						<ArchiveIcon />
+					</span>
+					<span className="anw-rail-name">{t("archive")}</span>
+					<span aria-hidden className="anw-rail-archive-caret">
+						<KeyboardArrowDownIcon />
+					</span>
+				</button>
+				{archiveAppId !== undefined ? (
+					<a
+						aria-label={t("openFullArchive")}
+						className="anw-rail-archive-open"
+						data-anw-rail-archive-open=""
+						href={based(homePath([], archiveAppId))}
+						onClick={onNavigate ? () => onNavigate() : undefined}
+						title={t("openFullArchive")}
+					>
+						<OpenInNewIcon />
+					</a>
+				) : null}
+			</div>
 			{open ? (
 				<div className="anw-rail-archive-body">
-					<ArchivedRows onNavigate={onNavigate} root={root} />
+					<ArchivedRows archiveAppId={archiveAppId} onNavigate={onNavigate} root={root} />
 				</div>
 			) : null}
 		</section>
 	);
 });
 
-function ArchivedRows({ root, onNavigate }: { readonly root: WorkspaceId; readonly onNavigate?: () => void }) {
+function ArchivedRows({
+	root,
+	archiveAppId,
+	onNavigate,
+}: {
+	readonly root: WorkspaceId;
+	readonly archiveAppId: ViewId | undefined;
+	readonly onNavigate?: () => void;
+}) {
 	const { t } = useMessages(messages);
+	const based = useLinkHref();
 	const archived = useArchived(root, ARCHIVE_SCREEN);
+	const previewLimit = useArchivePreviewLimit();
 
-	if (archived.kind === "loading") return null;
+	const selection = useMemo(() => {
+		if (archived.kind !== "ready") return undefined;
+		return selectArchivePreviewRows(archived.rows, previewLimit, archived.moreAfter);
+	}, [archived, previewLimit]);
+
+	if (archived.kind === "loading" || selection === undefined) return null;
 	if (archived.kind === "unavailable") {
 		return (
 			<div className="anw-rail-quiet anw-rail-archive-note" data-anw-rail-archive-note="">
@@ -105,10 +210,25 @@ function ArchivedRows({ root, onNavigate }: { readonly root: WorkspaceId; readon
 
 	return (
 		<ul className="anw-rail-tree anw-rail-archive-list" data-anw-rail-archived={root}>
-			{archived.rows.map((row) => (
+			{selection.rows.map((row) => (
 				<ArchivedRowItem key={row.workspace} onNavigate={onNavigate} root={root} row={row} />
 			))}
-			{archived.moreAfter ? <ArchivedMoreItem more={archived.more} /> : null}
+			{selection.hasMore ? (
+				archiveAppId !== undefined ? (
+					<li className="anw-rail-archive-more-item">
+						<a
+							className="anw-rail-archive-view-all"
+							data-anw-rail-archive-view-all=""
+							href={based(homePath([], archiveAppId))}
+							onClick={onNavigate ? () => onNavigate() : undefined}
+						>
+							{t("viewAllInArchive")}
+						</a>
+					</li>
+				) : archived.moreAfter ? (
+					<ArchivedMoreItem more={archived.more} />
+				) : null
+			) : null}
 		</ul>
 	);
 }
@@ -178,11 +298,13 @@ function ArchivedRowItem({
 		</span>
 	);
 
-	const timeEl = (
-		<span className="anw-rail-archived-time">
-			<TimeAgo at={row.archivedAt} />
-		</span>
-	);
+	const displayAt = effectiveArchivePreviewTimestamp(row);
+	const timeEl =
+		displayAt > 0 ? (
+			<span className="anw-rail-archived-time">
+				<TimeAgo at={displayAt as EpochMs} />
+			</span>
+		) : null;
 
 	if (!canManage || move === undefined) {
 		return (
