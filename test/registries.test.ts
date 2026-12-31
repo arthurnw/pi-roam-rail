@@ -22,6 +22,7 @@ import {
 	MIN_DESKTOP_WIDTH,
 	type RailNewThingRequest,
 	resolveArchivedRowPermissions,
+	resolveChildInheritedOpensWith,
 	resolveDefaultApp,
 	resolveRailNewAction,
 	resolveRowManagementPermissions,
@@ -209,6 +210,53 @@ describe("anw.rail registries", () => {
 				ownOpensWith: null,
 				customizerApp: undefined,
 				parentOpensWith: undefined,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			coding,
+		);
+	});
+
+	it("stops parentOpensWith inheritance onto child rows when inheritAppToChildren is false", () => {
+		const coding = "pi.coding.app" as ViewId;
+		const coord = "anw.coordinators.app" as ViewId;
+		const desk = "anw.desk.app" as ViewId;
+		const installed = new Set<ViewId>([coding, coord, desk]);
+		const deskOpensWith: OpensWith = { kind: "app", app: desk };
+		const coordOpensWith: OpensWith = { kind: "app", app: coord };
+
+		// Default (undefined / true): parent's ownOpensWith or ancestor parentOpensWith cascades to children.
+		const coordChildParent = resolveChildInheritedOpensWith({
+			ownOpensWith: coordOpensWith,
+			parentOpensWith: undefined,
+		});
+		assert.equal(coordChildParent, coord);
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: undefined,
+				ownOpensWith: null,
+				customizerApp: undefined,
+				parentOpensWith: coordChildParent,
+				installedAppIds: installed,
+				fallbackApp: coding,
+			}),
+			coord,
+		);
+
+		// inheritAppToChildren: false stops both ownOpensWith and ancestor parentOpensWith from cascading,
+		// so child SessionWorkspaces (ownOpensWith: null) resolve cleanly to fallbackApp (CodingApp).
+		const deskChildParent = resolveChildInheritedOpensWith({
+			ownOpensWith: deskOpensWith,
+			parentOpensWith: coord,
+			inheritAppToChildren: false,
+		});
+		assert.equal(deskChildParent, undefined);
+		assert.equal(
+			resolveDefaultApp({
+				userDefault: undefined,
+				ownOpensWith: null,
+				customizerApp: undefined,
+				parentOpensWith: deskChildParent,
 				installedAppIds: installed,
 				fallbackApp: coding,
 			}),

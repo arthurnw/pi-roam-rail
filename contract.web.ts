@@ -82,6 +82,13 @@ export type RailRowCustomizer = {
 	/** Target app id to open rows of this kind in (fallback after user default & native opensWith). */
 	readonly app?: ViewId;
 	/**
+	 * Whether this workspace's `opensWith` app (or an inherited ancestor app) cascades down onto
+	 * direct child rows in the rail tree. Defaults to `true` (e.g. Coordinator threads inherit the
+	 * Coordinator app); set `false` for workspace kinds like Desk whose child `SessionWorkspace`s
+	 * should resolve to their own default or fallback app (Coding) instead of the parent app.
+	 */
+	readonly inheritAppToChildren?: boolean;
+	/**
 	 * Optional custom click handler when opening a row of this kind.
 	 * Return `true` to prevent default navigation and handle opening yourself.
 	 */

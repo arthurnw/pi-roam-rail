@@ -62,6 +62,7 @@ import {
 	filterVisibleChildren,
 	filterWorkspaceApps,
 	isActiveInHiddenChild,
+	resolveChildInheritedOpensWith,
 	resolveDefaultApp,
 	resolveRowManagementPermissions,
 	sessionStatusOf,
@@ -731,8 +732,11 @@ function TreeNode({
 		installedAppIds,
 		fallbackApp: CodingApp,
 	});
-	const childInheritedOpensWith: ViewId | undefined =
-		ownOpensWith?.kind === "app" ? ownOpensWith.app : parentOpensWith;
+	const childInheritedOpensWith = resolveChildInheritedOpensWith({
+		ownOpensWith,
+		parentOpensWith,
+		inheritAppToChildren: customizer?.inheritAppToChildren,
+	});
 
 	const href = links.href({ kind: "workspace", workspace: row.workspace }, { kind: "app", app: defaultApp });
 

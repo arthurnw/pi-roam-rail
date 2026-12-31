@@ -259,6 +259,24 @@ export function resolveDefaultApp({
 }
 
 /**
+ * Resolves the ancestor `opensWith` app passed down to direct children of a workspace row.
+ * When `inheritAppToChildren` is explicitly `false`, inheritance stops (`undefined`) so child
+ * workspaces (such as `SessionWorkspace`s under a Desk) resolve to their own default or `fallbackApp`.
+ */
+export function resolveChildInheritedOpensWith({
+	ownOpensWith,
+	parentOpensWith,
+	inheritAppToChildren,
+}: {
+	readonly ownOpensWith: OpensWith | undefined;
+	readonly parentOpensWith: ViewId | undefined;
+	readonly inheritAppToChildren?: boolean;
+}): ViewId | undefined {
+	if (inheritAppToChildren === false) return undefined;
+	return ownOpensWith?.kind === "app" ? ownOpensWith.app : parentOpensWith;
+}
+
+/**
  * Returns true when the active workspace (or an ancestor in `activePath`) is one of `hiddenChildIds`,
  * so the parent row can highlight as active in place of its hidden child.
  */
