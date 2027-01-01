@@ -19,6 +19,10 @@
 	--anw-rail-seg-active-shadow:
 		0 0 0 1px color-mix(in srgb, var(--semantic-color-text-primary, #1b1b18) 7%, transparent), 0 1px 2px
 		color-mix(in srgb, var(--semantic-color-text-primary, #1b1b18) 6%, transparent);
+	/* Soft tonal buttons */
+	--anw-rail-btn-tonal-bg: color-mix(in srgb, var(--semantic-color-text-primary, #1b1b18) 5.5%, transparent);
+	--anw-rail-btn-tonal-hover: color-mix(in srgb, var(--semantic-color-text-primary, #1b1b18) 9.5%, transparent);
+	--anw-rail-btn-tonal-sheen: none;
 	--anw-rail-icon-secondary: var(--semantic-color-icon-secondary);
 	--anw-rail-icon-size: var(--semantic-dimension-size-icon);
 	--anw-rail-text-secondary: var(--semantic-color-text-secondary);
@@ -31,6 +35,10 @@
 	--anw-rail-seg-active-bg: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 12%, transparent);
 	--anw-rail-seg-active-shadow: inset 0 0.5px 0
 		color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 14%, transparent);
+	--anw-rail-btn-tonal-bg: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 7.5%, transparent);
+	--anw-rail-btn-tonal-hover: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 12.5%, transparent);
+	--anw-rail-btn-tonal-sheen: inset 0 0.5px 0
+		color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 11%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +47,10 @@
 		--anw-rail-seg-active-bg: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 12%, transparent);
 		--anw-rail-seg-active-shadow: inset 0 0.5px 0
 			color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 14%, transparent);
+		--anw-rail-btn-tonal-bg: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 7.5%, transparent);
+		--anw-rail-btn-tonal-hover: color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 12.5%, transparent);
+		--anw-rail-btn-tonal-sheen: inset 0 0.5px 0
+			color-mix(in srgb, var(--semantic-color-text-primary, #f4f4f1) 11%, transparent);
 	}
 }
 
@@ -248,25 +260,31 @@ html[data-anw-rail-mobile-swipe] {
 	place-items: center;
 	inline-size: 2rem;
 	block-size: 2rem;
+	border: none;
 	border-radius: var(--semantic-dimension-radius-small);
 	color: var(--semantic-color-icon-secondary);
 	text-decoration: none;
 	transition:
 		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
-		color var(--semantic-transition-feedback-duration, 100ms) ease;
+		color var(--semantic-transition-feedback-duration, 100ms) ease,
+		transform var(--semantic-transition-feedback-duration, 100ms) ease;
 }
 
 .anw-rail-collapsed-pin-btn:hover,
 .anw-rail-collapsed-app-btn:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--anw-rail-btn-tonal-bg);
 	color: var(--semantic-color-icon-primary);
 }
 
 .anw-rail-collapsed-pin-btn:active,
+.anw-rail-collapsed-app-btn:active {
+	transform: scale(0.98);
+}
+
 .anw-rail-collapsed-pin-btn[data-active="true"],
-.anw-rail-collapsed-app-btn:active,
 .anw-rail-collapsed-app-btn[data-active="true"] {
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	background: var(--anw-rail-btn-tonal-hover);
+	box-shadow: var(--anw-rail-btn-tonal-sheen);
 	color: var(--semantic-color-icon-primary);
 }
 
@@ -375,12 +393,14 @@ html[data-anw-rail-mobile-swipe] {
 	place-items: center;
 	inline-size: 2rem;
 	block-size: 2rem;
+	border: none;
 	border-radius: var(--semantic-dimension-radius-small);
 	color: var(--semantic-color-icon-secondary);
 	text-decoration: none;
 	transition:
 		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
-		color var(--semantic-transition-feedback-duration, 100ms) ease;
+		color var(--semantic-transition-feedback-duration, 100ms) ease,
+		transform var(--semantic-transition-feedback-duration, 100ms) ease;
 }
 
 @media (width < 48rem), (pointer: coarse) {
@@ -391,13 +411,17 @@ html[data-anw-rail-mobile-swipe] {
 }
 
 .anw-rail-expanded-app-btn:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--anw-rail-btn-tonal-bg);
 	color: var(--semantic-color-icon-primary);
 }
 
-.anw-rail-expanded-app-btn:active,
+.anw-rail-expanded-app-btn:active {
+	transform: scale(0.98);
+}
+
 .anw-rail-expanded-app-btn[data-active="true"] {
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	background: var(--anw-rail-btn-tonal-hover);
+	box-shadow: var(--anw-rail-btn-tonal-sheen);
 	color: var(--semantic-color-icon-primary);
 }
 
@@ -871,19 +895,24 @@ html[data-anw-rail-mobile-swipe] {
 	inline-size: 1.5rem;
 	block-size: 1.5rem;
 	padding: 0;
-	border: 0;
+	border: none;
 	border-radius: var(--semantic-dimension-radius-small);
 	background: transparent;
 	color: var(--semantic-color-icon-secondary);
 	cursor: pointer;
 	transition:
 		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
-		color var(--semantic-transition-feedback-duration, 100ms) ease;
+		color var(--semantic-transition-feedback-duration, 100ms) ease,
+		transform var(--semantic-transition-feedback-duration, 100ms) ease;
 }
 
 .anw-rail-fold:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--anw-rail-btn-tonal-bg);
 	color: var(--semantic-color-icon-primary);
+}
+
+.anw-rail-fold:active {
+	transform: scale(0.98);
 }
 
 .anw-rail-fold:focus-visible {
@@ -1458,18 +1487,28 @@ html[data-anw-rail-mobile-swipe] {
 .anw-rail-archive-more {
 	display: inline-flex;
 	align-items: center;
-	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
-	border: 0;
+	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-small);
+	border: none;
 	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
+	background: var(--anw-rail-btn-tonal-bg);
+	box-shadow: var(--anw-rail-btn-tonal-sheen);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
+	font-weight: 500;
 	cursor: pointer;
+	transition:
+		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
+		color var(--semantic-transition-feedback-duration, 100ms) ease,
+		transform var(--semantic-transition-feedback-duration, 100ms) ease;
 }
 
 .anw-rail-archive-more:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--anw-rail-btn-tonal-hover);
 	color: var(--semantic-color-text-primary);
+}
+
+.anw-rail-archive-more:active {
+	transform: scale(0.98);
 }
 
 .anw-rail-archive-more:focus-visible {
