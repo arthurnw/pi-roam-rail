@@ -472,6 +472,13 @@ html[data-anw-rail-mobile-swipe] {
 	color: var(--look-quiet, var(--semantic-color-icon-secondary));
 }
 
+@media (width < 48rem), (pointer: coarse) {
+	[data-coding-rail-foot]:has([data-account]) [data-anw-rail-foot-search] > button {
+		inline-size: 2.25rem;
+		block-size: 2.25rem;
+	}
+}
+
 [data-coding-rail-foot]:has([data-account]) [data-anw-rail-foot-search] > button:hover {
 	color: var(--semantic-color-text-primary);
 }
@@ -588,15 +595,24 @@ html[data-anw-rail-mobile-swipe] {
 }
 
 .anw-rail-segmented {
+	flex: 0 1 auto;
+	min-inline-size: 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.125rem;
 	padding: 0.125rem;
 	border-radius: var(--semantic-dimension-radius-medium);
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.anw-rail-segmented::-webkit-scrollbar {
+	display: none;
 }
 
 .anw-rail-segment {
+	flex: none;
 	border: 0;
 	margin: 0;
 	cursor: pointer;
@@ -607,6 +623,7 @@ html[data-anw-rail-mobile-swipe] {
 	font: var(--semantic-typography-ui-secondary);
 	font-weight: 500;
 	line-height: 1.25;
+	white-space: nowrap;
 	transition:
 		background-color var(--semantic-transition-feedback-duration, 100ms) ease,
 		color var(--semantic-transition-feedback-duration, 100ms) ease,
@@ -632,8 +649,15 @@ html[data-anw-rail-mobile-swipe] {
 
 @media (width < 48rem), (pointer: coarse) {
 	.anw-rail-segment {
-		padding: 0.3125rem 0.75rem;
-		min-block-size: 2rem;
+		padding: 0.3125rem 0.5rem;
+		min-block-size: 2.25rem;
+	}
+
+	.anw-rail-sort-btn,
+	.anw-rail-new-icon,
+	.anw-rail-more {
+		min-inline-size: 2.25rem;
+		min-block-size: 2.25rem;
 	}
 }
 
@@ -776,7 +800,7 @@ html[data-anw-rail-mobile-swipe] {
 
 @media (width < 48rem), (pointer: coarse) {
 	.anw-rail-row {
-		min-block-size: 2.25rem;
+		min-block-size: 2.5rem;
 	}
 }
 
@@ -852,8 +876,8 @@ html[data-anw-rail-mobile-swipe] {
 
 @media (width < 48rem), (pointer: coarse) {
 	.anw-rail-fold {
-		inline-size: 1.75rem;
-		block-size: 1.75rem;
+		inline-size: 2.25rem;
+		block-size: 2.25rem;
 	}
 }
 
@@ -1434,6 +1458,12 @@ html[data-anw-rail-mobile-swipe] {
 .anw-rail-archive-more:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 	outline-offset: 0;
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	.anw-rail-archive-more {
+		min-block-size: 2.25rem;
+	}
 }
 
 /* Isolate `anw.rail` inside `pi.coding`'s sidebar and drawer from `svx.look` / `pi.coding` overrides
